@@ -1,20 +1,297 @@
 require("dotenv").config();
 const express = require("express");
 const path = require("path");
+const helmet = require("helmet");
+const cookieSession = require("cookie-session");
+const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
+const { randomBytes } = require("crypto");
 const db = require("./db");
+
 const app = express();
-app.use(express.json({limit:"1mb"}));
-app.use(express.static(path.join(__dirname,"../../client")));
-app.get("/api/health", async (_req,res)=>{try{await db.query("SELECT 1");res.json({status:"ok",database:"connected"})}catch(e){res.status(503).json({status:"error",database:"unavailable"})}});
-app.get("/api/dashboard",async(_req,res)=>{try{const [e]=await db.query("SELECT COUNT(*) total FROM equipos");const [m]=await db.query("SELECT COUNT(*) total FROM mantenimientos");const [i]=await db.query("SELECT COUNT(*) total FROM insumos");const [r]=await db.query("SELECT COUNT(*) total FROM repuestos");const [u]=await db.query("SELECT COUNT(*) total FROM ubicaciones");const [a]=await db.query("SELECT COUNT(*) total FROM insumos WHERE Existencia<=StockMinimo");res.json({equipos:e[0].total,mantenimientos:m[0].total,insumos:i[0].total,repuestos:r[0].total,ubicaciones:u[0].total,alertas:a[0].total})}catch(err){res.status(500).json({error:"No se pudo cargar el resumen"})}});
-const endpoints={
-equipos:"SELECT e.EquipoID AS id,e.Codigo AS codigo,e.Nombre AS nombre,e.Tipo AS tipo,u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID=e.UbicacionID ORDER BY e.EquipoID DESC",
-mantenimientos:"SELECT MantenimientoID AS id,EquipoID AS equipo,Tipo AS tipo,Fecha AS fecha,Estado AS estado FROM mantenimientos ORDER BY Fecha DESC",
-insumos:"SELECT InsumoID AS id,Nombre AS nombre,Existencia AS existencia,StockMinimo AS minimo,Unidad AS unidad FROM insumos ORDER BY Nombre",
-repuestos:"SELECT RepuestoID AS id,Codigo AS codigo,Nombre AS nombre,ExistenciaBuena AS existencia,ExistenciaDanada AS danados FROM repuestos ORDER BY Nombre",
-ubicaciones:"SELECT UbicacionID AS id,Nombre AS nombre,Descripcion AS descripcion FROM ubicaciones ORDER BY Nombre"
+const production = process.env.NODE_ENV === "production";
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret || sessionSecret.length < 32) {
+  throw new Error("SESSION_SECRET debe configurarse con al menos 32 caracteres en el entorno.");
+}
+
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'none'"],
+      formAction: ["'self'"],
+      upgradeInsecureRequests: production ? [] : null
+    }
+  },
+  referrerPolicy: { policy: "no-referrer" }
+}));
+app.use(express.json({ limit: "20kb", strict: true }));
+app.use(cookieSession({
+  name: "mantenimax_session",
+  keys: [sessionSecret],
+  httpOnly: true,
+  secure: production,
+  sameSite: "lax",
+  path: "/",
+  maxAge: 8 * 60 * 60 * 1000
+}));
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Demasiados intentos. Espera 15 minutos y vuelve a intentarlo." }
+});
+
+function sameOrigin(req, res, next) {
+  const origin = req.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).host !== req.get("host")) {
+        return res.status(403).json({ error: "Origen de petición no permitido." });
+      }
+    } catch {
+      return res.status(403).json({ error: "Origen de petición no válido." });
+    }
+  }
+  next();
+}
+app.use("/api", sameOrigin);
+
+function requireAuth(req, res, next) {
+  if (!req.session || !req.session.userId) {
+    return res.status(401).json({ error: "Debes iniciar sesión." });
+  }
+  next();
+}
+function requireAdmin(req, res, next) {
+  if (req.session?.role !== "admin") {
+    return res.status(403).json({ error: "Esta operación requiere permisos de administrador." });
+  }
+  next();
+}
+function csrfProtection(req, res, next) {
+  if (!req.session?.userId) return res.status(401).json({ error: "Debes iniciar sesión." });
+  const token = req.get("x-csrf-token");
+  if (!token || token !== req.session.csrfToken) {
+    return res.status(403).json({ error: "Token de seguridad inválido. Actualiza la página e inténtalo de nuevo." });
+  }
+  next();
+}
+function cleanString(value, max, { required = false } = {}) {
+  if (value === undefined || value === null || value === "") return required ? null : null;
+  if (typeof value !== "string") return undefined;
+  const v = value.trim();
+  if (required && !v) return null;
+  if (v.length > max) return undefined;
+  return v || null;
+}
+function validDate(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const d = new Date(value + "T00:00:00Z");
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value ? undefined : value;
+}
+function validationError(res) {
+  return res.status(400).json({ error: "Revisa los campos: hay valores vacíos, demasiado largos o con formato incorrecto." });
+}
+
+async function initialize() {
+  await db.query(`CREATE TABLE IF NOT EXISTS usuarios (
+    UsuarioID INT AUTO_INCREMENT PRIMARY KEY,
+    Nombre VARCHAR(120) NOT NULL,
+    Email VARCHAR(190) NOT NULL UNIQUE,
+    PasswordHash VARCHAR(255) NOT NULL,
+    Rol VARCHAR(20) NOT NULL DEFAULT 'usuario',
+    Activo TINYINT(1) NOT NULL DEFAULT 1,
+    CreadoEn TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`);
+  const [users] = await db.query("SELECT COUNT(*) AS total FROM usuarios");
+  if (Number(users[0].total) === 0 && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+    const email = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
+    const password = String(process.env.ADMIN_PASSWORD);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128) {
+      throw new Error("ADMIN_EMAIL no es válido o ADMIN_PASSWORD no cumple la longitud de 12 a 128 caracteres.");
+    }
+    const hash = await bcrypt.hash(password, 12);
+    await db.query("INSERT INTO usuarios (Nombre, Email, PasswordHash, Rol) VALUES (?, ?, ?, 'admin')", ["Administrador", email, hash]);
+    console.log("Cuenta inicial de administrador creada desde variables de entorno.");
+  }
+}
+
+app.get("/api/health", async (_req, res) => {
+  try {
+    await db.query("SELECT 1");
+    res.json({ status: "ok", database: "connected" });
+  } catch {
+    res.status(503).json({ status: "error", database: "unavailable" });
+  }
+});
+
+app.post("/api/auth/login", loginLimiter, async (req, res) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (email.length > 190 || password.length > 128 || !email || !password) {
+    return res.status(400).json({ error: "Introduce correo y contraseña." });
+  }
+  try {
+    const [rows] = await db.query(
+      "SELECT UsuarioID AS id, Nombre AS nombre, Email AS email, PasswordHash AS passwordHash, Rol AS rol, Activo AS activo FROM usuarios WHERE Email = ? LIMIT 1",
+      [email]
+    );
+    const user = rows[0];
+    const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
+    if (!valid || !user.activo) return res.status(401).json({ error: "Correo o contraseña incorrectos." });
+    req.session = {
+      userId: user.id,
+      email: user.email,
+      nombre: user.nombre,
+      role: user.rol,
+      csrfToken: randomBytes(32).toString("hex")
+    };
+    res.json({ user: { id: user.id, email: user.email, nombre: user.nombre, rol: user.rol }, csrfToken: req.session.csrfToken });
+  } catch {
+    res.status(500).json({ error: "No se pudo iniciar sesión." });
+  }
+});
+
+app.get("/api/auth/me", requireAuth, (req, res) => {
+  res.json({ user: { id: req.session.userId, email: req.session.email, nombre: req.session.nombre, rol: req.session.role }, csrfToken: req.session.csrfToken });
+});
+app.post("/api/auth/logout", csrfProtection, (req, res) => {
+  req.session = null;
+  res.clearCookie("mantenimax_session", { path: "/" });
+  res.status(204).end();
+});
+
+app.get("/api/dashboard", requireAuth, async (_req, res) => {
+  try {
+    const [[e]] = await db.query("SELECT COUNT(*) AS total FROM equipos");
+    const [[m]] = await db.query("SELECT COUNT(*) AS total FROM mantenimientos");
+    const [[i]] = await db.query("SELECT COUNT(*) AS total FROM insumos");
+    const [[r]] = await db.query("SELECT COUNT(*) AS total FROM repuestos");
+    const [[u]] = await db.query("SELECT COUNT(*) AS total FROM ubicaciones");
+    const [[a]] = await db.query("SELECT COUNT(*) AS total FROM insumos WHERE Existencia <= StockMinimo");
+    res.json({ equipos: e.total, mantenimientos: m.total, insumos: i.total, repuestos: r.total, ubicaciones: u.total, alertas: a.total });
+  } catch {
+    res.status(500).json({ error: "No se pudo cargar el resumen." });
+  }
+});
+
+const endpoints = {
+  equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.NumeroSerie AS numeroSerie, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
+  mantenimientos: "SELECT MantenimientoID AS id, EquipoID AS equipo, Tipo AS tipo, Fecha AS fecha, Descripcion AS descripcion, Estado AS estado, Tecnico AS tecnico FROM mantenimientos ORDER BY Fecha DESC",
+  insumos: "SELECT InsumoID AS id, Nombre AS nombre, Existencia AS existencia, StockMinimo AS minimo, Unidad AS unidad FROM insumos ORDER BY Nombre",
+  repuestos: "SELECT RepuestoID AS id, Codigo AS codigo, Nombre AS nombre, ExistenciaBuena AS existencia, ExistenciaDanada AS danados, StockMinimo AS minimo FROM repuestos ORDER BY Nombre",
+  ubicaciones: "SELECT UbicacionID AS id, Nombre AS nombre, Descripcion AS descripcion FROM ubicaciones ORDER BY Nombre"
 };
-for(const [route,sql] of Object.entries(endpoints)){app.get("/api/"+route,async(_req,res)=>{try{const [rows]=await db.query(sql);res.json(rows)}catch(err){res.status(500).json({error:"No se pudo consultar "+route})}})}
-app.get("*",(_req,res)=>res.sendFile(path.join(__dirname,"../../client/index.html")));
-const port=process.env.PORT||3000;
-app.listen(port,()=>console.log("ManteniMax escuchando en puerto "+port));
+for (const [route, sql] of Object.entries(endpoints)) {
+  app.get("/api/" + route, requireAuth, async (_req, res) => {
+    try {
+      const [rows] = await db.query(sql);
+      res.json(rows);
+    } catch {
+      res.status(500).json({ error: "No se pudo consultar " + route + "." });
+    }
+  });
+}
+
+app.post("/api/equipos", requireAuth, csrfProtection, async (req, res) => {
+  const b = req.body || {};
+  const codigo = cleanString(b.codigo, 80);
+  const nombre = cleanString(b.nombre, 180, { required: true });
+  const tipo = cleanString(b.tipo, 100);
+  const marca = cleanString(b.marca, 100);
+  const modelo = cleanString(b.modelo, 100);
+  const numeroSerie = cleanString(b.numeroSerie, 150);
+  const estado = cleanString(b.estado ?? "Activo", 40, { required: true });
+  const fechaCompra = validDate(b.fechaCompra);
+  const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
+  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || numeroSerie === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
+  try {
+    const [result] = await db.query(
+      "INSERT INTO equipos (Codigo, Nombre, Tipo, Marca, Modelo, NumeroSerie, UbicacionID, Estado, FechaCompra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [codigo, nombre, tipo, marca, modelo, numeroSerie, ubicacionId, estado, fechaCompra]
+    );
+    res.status(201).json({ id: result.insertId, message: "Equipo registrado correctamente." });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "Ya existe un equipo con ese código." });
+    if (err.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "La ubicación seleccionada no existe." });
+    res.status(500).json({ error: "No se pudo registrar el equipo." });
+  }
+});
+
+app.put("/api/equipos/:id", requireAuth, csrfProtection, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de equipo inválido." });
+  const b = req.body || {};
+  const codigo = cleanString(b.codigo, 80);
+  const nombre = cleanString(b.nombre, 180, { required: true });
+  const tipo = cleanString(b.tipo, 100);
+  const marca = cleanString(b.marca, 100);
+  const modelo = cleanString(b.modelo, 100);
+  const numeroSerie = cleanString(b.numeroSerie, 150);
+  const estado = cleanString(b.estado ?? "Activo", 40, { required: true });
+  const fechaCompra = validDate(b.fechaCompra);
+  const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
+  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || numeroSerie === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
+  try {
+    const [result] = await db.query("UPDATE equipos SET Codigo=?, Nombre=?, Tipo=?, Marca=?, Modelo=?, NumeroSerie=?, UbicacionID=?, Estado=?, FechaCompra=? WHERE EquipoID=?", [codigo, nombre, tipo, marca, modelo, numeroSerie, ubicacionId, estado, fechaCompra, id]);
+    if (!result.affectedRows) return res.status(404).json({ error: "Equipo no encontrado." });
+    res.json({ message: "Equipo actualizado correctamente." });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "Ya existe un equipo con ese código." });
+    if (err.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "La ubicación seleccionada no existe." });
+    res.status(500).json({ error: "No se pudo actualizar el equipo." });
+  }
+});
+
+app.delete("/api/equipos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de equipo inválido." });
+  try {
+    const [result] = await db.query("DELETE FROM equipos WHERE EquipoID = ?", [id]);
+    if (!result.affectedRows) return res.status(404).json({ error: "Equipo no encontrado." });
+    res.status(204).end();
+  } catch {
+    res.status(409).json({ error: "No se puede eliminar: el equipo tiene mantenimientos asociados." });
+  }
+});
+
+app.post("/api/ubicaciones", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const nombre = cleanString(req.body?.nombre, 150, { required: true });
+  const descripcion = cleanString(req.body?.descripcion, 500);
+  if (!nombre || nombre === undefined || descripcion === undefined) return validationError(res);
+  try {
+    const [result] = await db.query("INSERT INTO ubicaciones (Nombre, Descripcion) VALUES (?, ?)", [nombre, descripcion]);
+    res.status(201).json({ id: result.insertId, message: "Ubicación registrada correctamente." });
+  } catch {
+    res.status(500).json({ error: "No se pudo registrar la ubicación." });
+  }
+});
+
+app.get("/api/*", (_req, res) => res.status(404).json({ error: "Endpoint no encontrado." }));
+app.use("/api", (err, _req, res, _next) => {
+  if (err instanceof SyntaxError && "body" in err) return res.status(400).json({ error: "JSON inválido." });
+  res.status(500).json({ error: "Error interno del servidor." });
+});
+app.use(express.static(path.join(__dirname, "../../client"), { dotfiles: "deny", index: false, maxAge: production ? "1h" : 0 }));
+app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "../../client/index.html")));
+
+const port = process.env.PORT || 3000;
+initialize().then(() => {
+  app.listen(port, () => console.log("ManteniMax escuchando en puerto " + port));
+}).catch((err) => {
+  console.error("No se pudo inicializar ManteniMax:", err.message);
+  process.exit(1);
+});
