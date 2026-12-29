@@ -286,6 +286,101 @@ app.post("/api/ubicaciones", requireAuth, requireAdmin, csrfProtection, async (r
   }
 });
 
+
+function validEmail(value) {
+  return typeof value === "string" && value.length <= 190 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+function parseUserPayload(body, { passwordRequired = false } = {}) {
+  const nombre = cleanString(body?.nombre, 120, { required: true });
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const rol = body?.rol;
+  const activo = body?.activo === undefined ? true : (body.activo === true || body.activo === 1 || body.activo === "1" || body.activo === "true");
+  const password = body?.password;
+  if (!nombre || nombre === undefined || !validEmail(email) || !["admin", "usuario"].includes(rol)) return null;
+  if (passwordRequired && (typeof password !== "string" || password.length < 12 || password.length > 128)) return null;
+  if (!passwordRequired && password !== undefined && password !== "" && (typeof password !== "string" || password.length < 12 || password.length > 128)) return null;
+  return { nombre, email, rol, activo: activo ? 1 : 0, password: password || "" };
+}
+
+app.get("/api/usuarios", requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT UsuarioID AS id, Nombre AS nombre, Email AS email, Rol AS rol, Activo AS activo, CreadoEn AS creadoEn FROM usuarios ORDER BY UsuarioID DESC"
+    );
+    res.json(rows);
+  } catch {
+    res.status(500).json({ error: "No se pudieron consultar los usuarios." });
+  }
+});
+
+app.post("/api/usuarios", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const user = parseUserPayload(req.body, { passwordRequired: true });
+  if (!user) return res.status(400).json({ error: "Revisa nombre, correo, rol y contraseña (12 a 128 caracteres)." });
+  try {
+    const hash = await bcrypt.hash(user.password, 12);
+    const [result] = await db.query(
+      "INSERT INTO usuarios (Nombre, Email, PasswordHash, Rol, Activo) VALUES (?, ?, ?, ?, ?)",
+      [user.nombre, user.email, hash, user.rol, user.activo]
+    );
+    res.status(201).json({ id: result.insertId, message: "Usuario creado correctamente." });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "Ya existe un usuario con ese correo." });
+    res.status(500).json({ error: "No se pudo crear el usuario." });
+  }
+});
+
+app.put("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de usuario inválido." });
+  const user = parseUserPayload(req.body);
+  if (!user) return res.status(400).json({ error: "Revisa nombre, correo y rol. La contraseña nueva debe tener entre 12 y 128 caracteres." });
+  try {
+    const [existingRows] = await db.query("SELECT UsuarioID, Rol, Activo FROM usuarios WHERE UsuarioID = ? LIMIT 1", [id]);
+    const existing = existingRows[0];
+    if (!existing) return res.status(404).json({ error: "Usuario no encontrado." });
+    if (id === Number(req.session.userId) && (user.rol !== "admin" || !user.activo)) {
+      return res.status(400).json({ error: "No puedes quitarte tus propios permisos de administrador ni desactivar tu cuenta." });
+    }
+    const removesActiveAdmin = existing.Rol === "admin" && Number(existing.Activo) === 1 && (user.rol !== "admin" || user.activo !== 1);
+    if (removesActiveAdmin) {
+      const [[count]] = await db.query("SELECT COUNT(*) AS total FROM usuarios WHERE Rol = 'admin' AND Activo = 1 AND UsuarioID <> ?", [id]);
+      if (Number(count.total) < 1) return res.status(409).json({ error: "No puedes desactivar o degradar al último administrador activo." });
+    }
+    if (user.password) {
+      const hash = await bcrypt.hash(user.password, 12);
+      await db.query("UPDATE usuarios SET Nombre=?, Email=?, PasswordHash=?, Rol=?, Activo=? WHERE UsuarioID=?", [user.nombre, user.email, hash, user.rol, user.activo, id]);
+    } else {
+      await db.query("UPDATE usuarios SET Nombre=?, Email=?, Rol=?, Activo=? WHERE UsuarioID=?", [user.nombre, user.email, user.rol, user.activo, id]);
+    }
+    if (id === Number(req.session.userId)) {
+      req.session = { ...req.session, email: user.email, nombre: user.nombre, role: user.rol };
+    }
+    res.json({ message: "Usuario actualizado correctamente." });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "Ya existe un usuario con ese correo." });
+    res.status(500).json({ error: "No se pudo actualizar el usuario." });
+  }
+});
+
+app.delete("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de usuario inválido." });
+  if (id === Number(req.session.userId)) return res.status(400).json({ error: "No puedes eliminar tu propia cuenta." });
+  try {
+    const [rows] = await db.query("SELECT UsuarioID, Rol, Activo FROM usuarios WHERE UsuarioID = ? LIMIT 1", [id]);
+    const user = rows[0];
+    if (!user) return res.status(404).json({ error: "Usuario no encontrado." });
+    if (user.Rol === "admin" && Number(user.Activo) === 1) {
+      const [[count]] = await db.query("SELECT COUNT(*) AS total FROM usuarios WHERE Rol = 'admin' AND Activo = 1");
+      if (Number(count.total) <= 1) return res.status(409).json({ error: "No puedes eliminar al último administrador activo." });
+    }
+    await db.query("DELETE FROM usuarios WHERE UsuarioID = ?", [id]);
+    res.status(204).end();
+  } catch {
+    res.status(500).json({ error: "No se pudo eliminar el usuario." });
+  }
+});
+
 app.use("/api", (_req, res) => res.status(404).json({ error: "Endpoint no encontrado." }));
 app.use("/api", (err, _req, res, _next) => {
   if (err instanceof SyntaxError && "body" in err) return res.status(400).json({ error: "JSON inválido." });
