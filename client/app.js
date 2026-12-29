@@ -48,10 +48,6 @@ function showApp(user) {
 }
 function cellValue(value) {
   if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean" || value === 0 || value === 1) {
-    if (value === true || value === 1) return "Activo";
-    if (value === false || value === 0) return "Inactivo";
-  }
   return String(value);
 }
 function renderRows(rows, defs, module = active) {
