@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ManteniMax | Gestión de mantenimiento</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-icon">M</span><div><strong>ManteniMax</strong><small>Gestión de activos</small></div></div>
+    <nav>
+      <button class="nav active" data-view="dashboard">▦ <span>Resumen</span></button>
+      <button class="nav" data-view="equipos">▣ <span>Equipos</span></button>
+      <button class="nav" data-view="mantenimientos">⚙ <span>Mantenimientos</span></button>
+      <button class="nav" data-view="insumos">▤ <span>Insumos</span></button>
+      <button class="nav" data-view="repuestos">◈ <span>Repuestos</span></button>
+      <button class="nav" data-view="ubicaciones">⌖ <span>Ubicaciones</span></button>
+      <button class="nav" data-view="reportes">▥ <span>Reportes</span></button>
+    </nav>
+    <div class="side-foot">Control centralizado<br><small>Versión inicial 0.1</small></div>
+  </aside>
+  <main>
+    <header><div><p class="eyebrow">CENTRO DE OPERACIONES</p><h1 id="page-title">Resumen general</h1></div><span class="status"><i></i> Sistema conectado</span></header>
+    <section class="metrics">
+      <article class="metric"><span>Equipos registrados</span><strong id="m-equipos">—</strong><small>Inventario de activos</small></article>
+      <article class="metric"><span>Mantenimientos</span><strong id="m-mantenimientos">—</strong><small>Órdenes registradas</small></article>
+      <article class="metric"><span>Insumos</span><strong id="m-insumos">—</strong><small>Artículos en catálogo</small></article>
+      <article class="metric"><span>Alertas de stock</span><strong id="m-alertas">—</strong><small>Requieren revisión</small></article>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><div><p class="eyebrow">INVENTARIO Y OPERACIÓN</p><h2 id="table-title">Actividad reciente</h2></div><button id="refresh" class="button secondary">Actualizar</button></div>
+      <div id="notice" class="notice">Cargando información del sistema…</div>
+      <div class="table-wrap"><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>
+    </section>
+    <footer>ManteniMax · Control de equipos, inventario y mantenimiento</footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
