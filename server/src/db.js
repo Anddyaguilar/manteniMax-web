@@ -1,4 +1,10 @@
+require("dotenv").config();
 const mysql = require("mysql2/promise");
+
+if (!process.env.DB_HOST || !process.env.DB_NAME || !process.env.DB_USER || !process.env.DB_PASSWORD) {
+  throw new Error("Faltan variables obligatorias de conexión a la base de datos.");
+}
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
@@ -7,6 +13,9 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME,
   waitForConnections: true,
   connectionLimit: 5,
+  queueLimit: 20,
+  enableKeepAlive: true,
   ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : undefined
 });
+
 module.exports = pool;
