@@ -67,6 +67,12 @@ function sameOrigin(req, res, next) {
   next();
 }
 app.use("/api", sameOrigin);
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Pragma", "no-cache");
+  next();
+});
+app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Demasiadas peticiones. Espera un momento e inténtalo de nuevo." } }));
 
 function requireAuth(req, res, next) {
   if (!req.session || !req.session.userId) {
@@ -280,7 +286,7 @@ app.post("/api/ubicaciones", requireAuth, requireAdmin, csrfProtection, async (r
   }
 });
 
-app.get("/api/*", (_req, res) => res.status(404).json({ error: "Endpoint no encontrado." }));
+app.use("/api", (_req, res) => res.status(404).json({ error: "Endpoint no encontrado." }));
 app.use("/api", (err, _req, res, _next) => {
   if (err instanceof SyntaxError && "body" in err) return res.status(400).json({ error: "JSON inválido." });
   res.status(500).json({ error: "Error interno del servidor." });
