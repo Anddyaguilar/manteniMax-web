@@ -113,15 +113,8 @@ function validationError(res) {
 }
 
 async function initialize() {
-  await db.query(`CREATE TABLE IF NOT EXISTS usuarios (
-    UsuarioID INT AUTO_INCREMENT PRIMARY KEY,
-    Nombre VARCHAR(120) NOT NULL,
-    Email VARCHAR(190) NOT NULL UNIQUE,
-    PasswordHash VARCHAR(255) NOT NULL,
-    Rol VARCHAR(20) NOT NULL DEFAULT 'usuario',
-    Activo TINYINT(1) NOT NULL DEFAULT 1,
-    CreadoEn TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`);
+  // La tabla usuarios se administra mediante server/sql/schema.sql.
+  // La cuenta de ejecución no necesita privilegios DDL (CREATE TABLE).
   const [users] = await db.query("SELECT COUNT(*) AS total FROM usuarios");
   if (Number(users[0].total) === 0 && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     const email = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
