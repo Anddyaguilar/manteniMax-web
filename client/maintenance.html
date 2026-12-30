@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f8fbff">
+  <title>ManteniMax · En mantenimiento</title>
+  <link rel="stylesheet" href="/maintenance.css">
+</head>
+<body>
+  <main class="maintenance-page">
+    <a class="brand" href="/" aria-label="ManteniMax"><span class="brand-mark">M</span> ManteniMax</a>
+    <section class="maintenance-content">
+      <div class="illustration" role="img" aria-label="Ilustración animada de herramientas de mantenimiento">
+        <div class="gear gear-large">⚙</div><div class="gear gear-small">⚙</div>
+        <div class="platform"></div><div class="toolbox"><i></i><b></b></div>
+        <div class="wrench">⌁</div><span class="spark spark-one">✦</span><span class="spark spark-two">✦</span>
+      </div>
+      <p class="eyebrow">VOLVEMOS EN UN MOMENTO</p>
+      <h1>Estamos mejorando ManteniMax</h1>
+      <p class="description">El sistema está temporalmente en mantenimiento para realizar mejoras. Tus datos no se han eliminado. Por favor, vuelve a intentarlo dentro de un momento.</p>
+      <div class="status"><span></span> Mantenimiento en curso</div>
+      <button type="button" id="retry">Volver a comprobar <b aria-hidden="true">↻</b></button>
+      <p class="note">Gracias por tu paciencia.</p>
+    </section>
+    <footer>© ManteniMax · Gestión de activos y mantenimiento</footer>
+  </main>
+  <script>document.getElementById("retry").addEventListener("click",()=>window.location.reload());</script>
+</body>
+</html>
