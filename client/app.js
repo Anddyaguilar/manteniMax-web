@@ -119,7 +119,7 @@ async function load() {
   $("notice").textContent = "Cargando datos…";
   $("add-equipment").hidden = active !== "equipos";
   $("add-user").hidden = active !== "usuarios" || !isAdmin();
-  $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
+  $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || !isAdmin();
   $("metrics").hidden = active !== "dashboard";
   $("enable-notifications").hidden = active !== "mantenimientos";
   $("export-report").hidden = active !== "reportes";
