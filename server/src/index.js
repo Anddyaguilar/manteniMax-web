@@ -423,10 +423,8 @@ app.put("/api/mantenimientos/:id", requireAuth, csrfProtection, async (req, res)
     res.json({ message: "Mantenimiento actualizado." });
   } catch (e) { if (e.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "El equipo seleccionado no existe." }); res.status(500).json({ error: "No se pudo actualizar el mantenimiento." }); }
 });
-app.delete("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
-  const id = parseId(req.params.id); if (!id) return res.status(400).json({ error: "ID inválido." });
-  try { const [r] = await db.query("DELETE FROM mantenimientos WHERE MantenimientoID=?", [id]); if (!r.affectedRows) return res.status(404).json({ error: "Mantenimiento no encontrado." }); res.status(204).end(); }
-  catch { res.status(409).json({ error: "No se puede eliminar: tiene consumos de insumos asociados." }); }
+app.delete("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (_req, res) => {
+  return res.status(409).json({ error: "El historial de mantenimiento se conserva y no se puede eliminar. Cambia el estado a Cancelado si el registro fue creado por error." });
 });
 
 app.post("/api/insumos", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
