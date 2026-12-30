@@ -3,3 +3,18 @@
 .row-actions{display:flex;gap:7px;flex-wrap:wrap}.button.small{padding:7px 10px;font-size:12px;white-space:nowrap}.button.danger{background:#fde9e7;color:#a5281b}.button.danger:hover{background:#f8d4d0}.button:disabled{opacity:.45;cursor:not-allowed}#user-form .form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:700px){#user-form .form-grid{grid-template-columns:1fr}}
 
 .form-grid textarea{width:100%;border:1px solid #cfd9e7;border-radius:8px;padding:11px 12px;background:white;color:#17243a;font:inherit;font-size:14px;resize:vertical}.wide-field{grid-column:1/-1}.tech-field[hidden]{display:none!important}
+
+/* Iconografía accesible y controles compactos */
+.nav{align-items:center;gap:13px;min-height:44px}.nav svg{width:17px;height:17px;flex:0 0 17px;opacity:.9}
+.button.with-icon{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.button.with-icon svg{width:16px;height:16px;flex:0 0 16px}
+.button.icon-button{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:9px}
+.button.icon-button svg{width:16px;height:16px}
+.button.icon-button:focus-visible{outline:3px solid #9bbcff;outline-offset:2px}
+.row-actions{align-items:center;gap:6px}
+.row-actions .button.icon-button{border:1px solid #e1e8f2}
+.row-actions .button.secondary.icon-button{background:#f0f4fb;color:#3157a4}
+.row-actions .button.danger.icon-button{background:#fff0ef;color:#b42318}
+.row-actions .button.icon-button:hover{filter:brightness(.96);transform:translateY(-1px)}
+.panel-actions{gap:8px}
+@media(max-width:700px){.nav{gap:8px}.nav svg{width:16px;height:16px;flex-basis:16px}.button.with-icon{gap:6px}}
