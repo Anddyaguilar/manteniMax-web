@@ -159,13 +159,14 @@ async function initialize() {
   }
 }
 
-// Endpoint de salud para el proveedor de alojamiento; no revela detalles internos.
+// Endpoint mínimo para el chequeo de disponibilidad del alojamiento.
+// Devuelve solo un 204 sin cuerpo: no expone información de la aplicación ni de la base de datos.
 app.get("/api/health", async (_req, res) => {
   try {
     await db.query("SELECT 1");
-    res.json({ status: "ok" });
+    return res.status(204).end();
   } catch {
-    res.status(503).json({ status: "error" });
+    return res.status(503).end();
   }
 });
 
