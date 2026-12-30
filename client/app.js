@@ -135,10 +135,12 @@ async function load() {
           { modulo: "Ubicaciones", registros: d.ubicaciones, estado: "Disponible" }
         ], columns.dashboard);
       } else if (active === "reportes") {
-        renderRows([
-          { indicador: "Equipos registrados", valor: d.equipos }, { indicador: "Mantenimientos", valor: d.mantenimientos },
-          { indicador: "Insumos", valor: d.insumos }, { indicador: "Repuestos", valor: d.repuestos }, { indicador: "Alertas de stock", valor: d.alertas }
-        ], columns.reportes);
+        const report = await request("/api/reportes");
+        const rows = [...report.resumen, ...report.ciclo.map(item => ({
+          indicador: "Ciclo · " + (item.codigo ? item.codigo + " · " : "") + item.equipo,
+          valor: item.proximoMantenimiento ? "Último: " + (item.ultimoMantenimiento || "sin dato") + " · Próximo: " + item.proximoMantenimiento : "Sin mantenimiento completado registrado"
+        }))];
+        renderRows(rows, columns.reportes);
       } else {
         const result = await request("/api/" + active);
         if (active === "equipos") equipmentCache = result;
