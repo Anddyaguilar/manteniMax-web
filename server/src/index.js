@@ -215,7 +215,7 @@ const endpoints = {
 };
 app.get("/api/mantenimientos/alertas", requireAuth, async (_req, res) => {
   try {
-    const [rows] = await db.query("SELECT e.EquipoID AS equipoId, e.Codigo AS codigo, e.Nombre AS equipo, (SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')) AS ultimoMantenimiento, DATE_ADD((SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')), INTERVAL 6 MONTH) AS proximoMantenimiento FROM equipos e WHERE LOWER(e.Estado) NOT IN ('fuera de servicio','retirado') ORDER BY proximoMantenimiento IS NULL DESC, proximoMantenimiento ASC");
+    const [rows] = await db.query("SELECT e.EquipoID AS equipoId, e.Codigo AS codigo, e.Nombre AS equipo, h.ultimoMantenimiento AS ultimoMantenimiento, DATE_ADD(h.ultimoMantenimiento, INTERVAL 6 MONTH) AS proximoMantenimiento FROM equipos e LEFT JOIN (SELECT EquipoID, MAX(Fecha) AS ultimoMantenimiento FROM mantenimientos WHERE LOWER(Estado) IN ('completado','completada','finalizado','finalizada') GROUP BY EquipoID) h ON h.EquipoID = e.EquipoID WHERE LOWER(COALESCE(e.Estado, '')) NOT IN ('fuera de servicio','retirado') ORDER BY proximoMantenimiento IS NULL DESC, proximoMantenimiento ASC");
     const today = managuaToday();
     const limitDate = new Date(today + "T00:00:00Z");
     limitDate.setUTCDate(limitDate.getUTCDate() + 30);
@@ -546,7 +546,10 @@ app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "../../client/inde
 
 const port = process.env.PORT || 3000;
 initialize().then(() => {
-  app.listen(port, () => console.log("ManteniMax escuchando en puerto " + port));
+  const server = app.listen(port, "0.0.0.0", () => console.log("ManteniMax escuchando en puerto " + port));
+  // Mantener conexiones keep-alive abiertas el tiempo suficiente para el proxy de Render.
+  server.keepAliveTimeout = 120000;
+  server.headersTimeout = 120000;
 }).catch((err) => {
   console.error("No se pudo inicializar ManteniMax:", err.message);
   process.exit(1);
