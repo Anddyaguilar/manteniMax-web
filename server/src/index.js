@@ -276,6 +276,7 @@ app.put("/api/equipos/:id", requireAuth, requireAdmin, csrfProtection, async (re
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de equipo inválido." });
   const b = req.body || {};
+  if (!["codigo","nombre","tipo","marca","modelo","procesador","ram","almacenamiento","sistemaOperativo","tecnologia","conexion","resolucion","color","capacidad","direccionIP","observaciones","estado","fechaCompra","ubicacionId"].every(key => Object.prototype.hasOwnProperty.call(b, key))) return validationError(res);
   const codigo = cleanString(b.codigo, 80), nombre = cleanString(b.nombre, 180, { required: true });
   const tipo = cleanString(b.tipo, 100), marca = cleanString(b.marca, 100), modelo = cleanString(b.modelo, 100);
   const procesador = cleanString(b.procesador, 180), ram = cleanString(b.ram, 80), almacenamiento = cleanString(b.almacenamiento, 120);
@@ -301,11 +302,15 @@ app.delete("/api/equipos/:id", requireAuth, requireAdmin, csrfProtection, async 
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de equipo inválido." });
   try {
-    const [result] = await db.query("DELETE FROM equipos WHERE EquipoID = ?", [id]);
-    if (!result.affectedRows) return res.status(404).json({ error: "Equipo no encontrado." });
-    res.status(204).end();
+    const [result] = await db.query("UPDATE equipos SET Estado = 'Retirado' WHERE EquipoID = ? AND Estado <> 'Retirado'", [id]);
+    if (!result.affectedRows) {
+      const [rows] = await db.query("SELECT EquipoID FROM equipos WHERE EquipoID = ?", [id]);
+      if (!rows.length) return res.status(404).json({ error: "Equipo no encontrado." });
+      return res.status(409).json({ error: "El equipo ya está retirado." });
+    }
+    res.json({ message: "Equipo retirado. Se conservan sus mantenimientos históricos." });
   } catch {
-    res.status(409).json({ error: "No se puede eliminar: el equipo tiene mantenimientos asociados." });
+    res.status(500).json({ error: "No se pudo retirar el equipo." });
   }
 });
 
@@ -482,13 +487,13 @@ app.delete("/api/insumos/:id", requireAuth, requireAdmin, csrfProtection, async(
 app.post("/api/repuestos", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
   const b=req.body||{},codigo=cleanString(b.codigo,80),nombre=cleanString(b.nombre,180,{required:true}),existencia=nonNegativeNumber(b.existencia,true),danados=nonNegativeNumber(b.danados,true),minimo=nonNegativeNumber(b.minimo,true);
   if(codigo===undefined||!nombre||nombre===undefined||existencia===undefined||danados===undefined||minimo===undefined)return validationError(res);
-  try{const [r]=await db.query("INSERT INTO repuestos (Codigo,Nombre,ExistenciaBuena,ExistenciaDanada,StockMinimo) VALUES (?,?,?,?,?)",[codigo,nombre,existencia,danados,minimo]);res.status(201).json({id:r.insertId,message:"Repuesto registrado."});}
+  try{if(codigo){const [dupes]=await db.query("SELECT RepuestoID FROM repuestos WHERE Codigo=? LIMIT 1",[codigo]);if(dupes.length)return res.status(409).json({error:"Ya existe un repuesto con ese código."});}const [r]=await db.query("INSERT INTO repuestos (Codigo,Nombre,ExistenciaBuena,ExistenciaDanada,StockMinimo) VALUES (?,?,?,?,?)",[codigo,nombre,existencia,danados,minimo]);res.status(201).json({id:r.insertId,message:"Repuesto registrado."});}
   catch{res.status(500).json({error:"No se pudo registrar el repuesto."});}
 });
 app.put("/api/repuestos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
   const id=parseId(req.params.id),b=req.body||{},codigo=cleanString(b.codigo,80),nombre=cleanString(b.nombre,180,{required:true}),existencia=nonNegativeNumber(b.existencia,true),danados=nonNegativeNumber(b.danados,true),minimo=nonNegativeNumber(b.minimo,true);
   if(!id||codigo===undefined||!nombre||nombre===undefined||existencia===undefined||danados===undefined||minimo===undefined)return validationError(res);
-  try{const [r]=await db.query("UPDATE repuestos SET Codigo=?,Nombre=?,ExistenciaBuena=?,ExistenciaDanada=?,StockMinimo=? WHERE RepuestoID=?",[codigo,nombre,existencia,danados,minimo,id]);if(!r.affectedRows)return res.status(404).json({error:"Repuesto no encontrado."});res.json({message:"Repuesto actualizado."});}
+  try{if(codigo){const [dupes]=await db.query("SELECT RepuestoID FROM repuestos WHERE Codigo=? AND RepuestoID<>? LIMIT 1",[codigo,id]);if(dupes.length)return res.status(409).json({error:"Ya existe otro repuesto con ese código."});}const [r]=await db.query("UPDATE repuestos SET Codigo=?,Nombre=?,ExistenciaBuena=?,ExistenciaDanada=?,StockMinimo=? WHERE RepuestoID=?",[codigo,nombre,existencia,danados,minimo,id]);if(!r.affectedRows)return res.status(404).json({error:"Repuesto no encontrado."});res.json({message:"Repuesto actualizado."});}
   catch{res.status(500).json({error:"No se pudo actualizar el repuesto."});}
 });
 app.delete("/api/repuestos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
