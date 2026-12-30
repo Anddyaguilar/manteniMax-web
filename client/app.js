@@ -208,12 +208,17 @@ async function load() {
       $("m-equipos").textContent = d.equipos; $("m-mantenimientos").textContent = d.mantenimientos;
       $("m-insumos").textContent = d.insumos; $("m-alertas").textContent = d.alertas;
       if (active === "dashboard") {
+        const alerts = await request("/api/mantenimientos/alertas").catch(() => []);
+        if (sequence !== loadSequence) return;
+        const overdue = alerts.filter(item => item.estadoCiclo === "Vencido").length;
+        const upcoming = alerts.filter(item => item.estadoCiclo === "Próximo").length;
+        const noHistory = alerts.filter(item => item.estadoCiclo === "Sin historial").length;
         renderRows([
-          { modulo: "Equipos", registros: d.equipos, estado: "Disponible" },
-          { modulo: "Mantenimientos", registros: d.mantenimientos, estado: "Disponible" },
-          { modulo: "Insumos", registros: d.insumos, estado: "Disponible" },
-          { modulo: "Repuestos", registros: d.repuestos, estado: "Disponible" },
-          { modulo: "Ubicaciones", registros: d.ubicaciones, estado: "Disponible" }
+          { modulo: "Equipos", registros: d.equipos, estado: "Inventario registrado" },
+          { modulo: "Mantenimientos", registros: d.mantenimientos, estado: overdue + " vencidos · " + upcoming + " próximos · " + noHistory + " sin historial" },
+          { modulo: "Insumos", registros: d.insumos, estado: "Revisión de stock: " + d.alertas + " entre insumos y repuestos" },
+          { modulo: "Repuestos", registros: d.repuestos, estado: "Piezas registradas" },
+          { modulo: "Ubicaciones", registros: d.ubicaciones, estado: "Ubicaciones registradas" }
         ], columns.dashboard);
       } else if (active === "reportes") {
         const report = await request("/api/reportes");
