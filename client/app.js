@@ -51,7 +51,6 @@ function showApp(user) {
 function formatShortDate(value) {
   if (value === null || value === undefined || value === "") return value;
   const text = String(value);
-  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ]) /);
   const dateMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
   if (!dateMatch) return value;
   return dateMatch[3] + "/" + dateMatch[2] + "/" + dateMatch[1];
