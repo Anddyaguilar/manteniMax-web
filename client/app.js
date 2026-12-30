@@ -58,6 +58,7 @@ function renderRows(rows, defs, module = active) {
   if (module === "equipos") {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
+  if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && currentUser?.rol === "admin") { const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th); }
   if (module === "usuarios" && currentUser?.rol === "admin") {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
@@ -291,7 +292,7 @@ document.querySelectorAll(".nav").forEach(btn => btn.addEventListener("click", a
   if (active === "usuarios" && currentUser?.rol !== "admin") { active = "dashboard"; $("notice").textContent = "No tienes permiso para gestionar usuarios."; }
   document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === active));
   $("page-title").textContent = titles[active]; $("table-title").textContent = active === "dashboard" ? "Actividad del sistema" : titles[active];
-  $("equipment-form").hidden = true; $("user-form").hidden = true;
+  $("equipment-form").hidden = true; $("user-form").hidden = true; $("record-form").hidden = true;
   if (active === "equipos") { try { await loadLocations(); } catch (error) { $("notice").textContent = error.message; } }
   await load();
 }));
