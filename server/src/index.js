@@ -189,11 +189,35 @@ app.get("/api/dashboard", requireAuth, async (_req, res) => {
 
 const endpoints = {
   equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.Procesador AS procesador, e.RAM AS ram, e.Almacenamiento AS almacenamiento, e.SistemaOperativo AS sistemaOperativo, e.Tecnologia AS tecnologia, e.Conexion AS conexion, e.Resolucion AS resolucion, e.Color AS color, e.Capacidad AS capacidad, e.DireccionIP AS direccionIP, e.Observaciones AS observaciones, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
-  mantenimientos: "SELECT m.MantenimientoID AS id, m.EquipoID AS equipo, e.Nombre AS equipoNombre, m.Tipo AS tipo, m.Fecha AS fecha, m.Descripcion AS descripcion, m.Estado AS estado, m.Tecnico AS tecnico FROM mantenimientos m JOIN equipos e ON e.EquipoID = m.EquipoID ORDER BY m.Fecha DESC",
+  mantenimientos: "SELECT m.MantenimientoID AS id, m.EquipoID AS equipo, e.Nombre AS equipoNombre, m.Tipo AS tipo, m.Fecha AS fecha, m.Descripcion AS descripcion, m.Estado AS estado, m.Tecnico AS tecnico, (SELECT MAX(h.Fecha) FROM mantenimientos h WHERE h.EquipoID = m.EquipoID AND LOWER(h.Estado) IN ('completado','completada','finalizado','finalizada')) AS ultimoMantenimiento, DATE_ADD((SELECT MAX(h.Fecha) FROM mantenimientos h WHERE h.EquipoID = m.EquipoID AND LOWER(h.Estado) IN ('completado','completada','finalizado','finalizada')), INTERVAL 6 MONTH) AS proximoMantenimiento FROM mantenimientos m JOIN equipos e ON e.EquipoID = m.EquipoID ORDER BY m.Fecha DESC",
   insumos: "SELECT InsumoID AS id, Nombre AS nombre, Existencia AS existencia, StockMinimo AS minimo, Unidad AS unidad FROM insumos ORDER BY Nombre",
   repuestos: "SELECT RepuestoID AS id, Codigo AS codigo, Nombre AS nombre, ExistenciaBuena AS existencia, ExistenciaDanada AS danados, StockMinimo AS minimo FROM repuestos ORDER BY Nombre",
   ubicaciones: "SELECT UbicacionID AS id, Nombre AS nombre, Descripcion AS descripcion FROM ubicaciones ORDER BY Nombre"
 };
+app.get("/api/mantenimientos/alertas", requireAuth, async (_req, res) => {
+  try {
+    const [rows] = await db.query("SELECT e.EquipoID AS equipoId, e.Codigo AS codigo, e.Nombre AS equipo, (SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')) AS ultimoMantenimiento, DATE_ADD((SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')), INTERVAL 6 MONTH) AS proximoMantenimiento FROM equipos e WHERE LOWER(e.Estado) NOT IN ('fuera de servicio','retirado') ORDER BY proximoMantenimiento IS NULL DESC, proximoMantenimiento ASC");
+    const today = new Date().toISOString().slice(0,10);
+    const limit = new Date(Date.now() + 30 * 86400000).toISOString().slice(0,10);
+    const alerts = rows.map(row => { const next = row.proximoMantenimiento ? String(row.proximoMantenimiento).slice(0,10) : null; return {...row, estadoCiclo: !next ? "Sin historial" : next < today ? "Vencido" : next <= limit ? "Próximo" : "Al día"}; }).filter(row => row.estadoCiclo !== "Al día");
+    res.json(alerts);
+  } catch (err) { console.error("Error consultando alertas de mantenimiento:", err.code || err.message); res.status(500).json({error:"No se pudieron consultar las alertas de mantenimiento."}); }
+});
+
+app.get("/api/reportes", requireAuth, async (_req, res) => {
+  try {
+    const [[equipos]] = await db.query("SELECT COUNT(*) AS total FROM equipos");
+    const [[mantenimientos]] = await db.query("SELECT COUNT(*) AS total FROM mantenimientos");
+    const [[insumos]] = await db.query("SELECT COUNT(*) AS total FROM insumos");
+    const [[repuestos]] = await db.query("SELECT COUNT(*) AS total FROM repuestos");
+    const [[stockBajo]] = await db.query("SELECT COUNT(*) AS total FROM insumos WHERE Existencia <= StockMinimo");
+    const [[repuestosBajos]] = await db.query("SELECT COUNT(*) AS total FROM repuestos WHERE ExistenciaBuena <= StockMinimo");
+    const [[pendientes]] = await db.query("SELECT COUNT(*) AS total FROM mantenimientos WHERE LOWER(Estado) IN ('pendiente','en proceso')");
+    const [ciclo] = await db.query("SELECT e.EquipoID AS equipoId, e.Codigo AS codigo, e.Nombre AS equipo, (SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')) AS ultimoMantenimiento, DATE_ADD((SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')), INTERVAL 6 MONTH) AS proximoMantenimiento FROM equipos e WHERE LOWER(e.Estado) NOT IN ('fuera de servicio','retirado') ORDER BY proximoMantenimiento ASC");
+    res.json({resumen:[{indicador:"Equipos registrados",valor:Number(equipos.total)},{indicador:"Mantenimientos históricos",valor:Number(mantenimientos.total)},{indicador:"Mantenimientos pendientes/en proceso",valor:Number(pendientes.total)},{indicador:"Insumos con stock bajo",valor:Number(stockBajo.total)},{indicador:"Repuestos con stock bajo",valor:Number(repuestosBajos.total)}], ciclo:ciclo.map(row=>({...row,ultimoMantenimiento:row.ultimoMantenimiento?String(row.ultimoMantenimiento).slice(0,10):null,proximoMantenimiento:row.proximoMantenimiento?String(row.proximoMantenimiento).slice(0,10):null}))});
+  } catch (err) { console.error("Error generando reportes:", err.code || err.message); res.status(500).json({error:"No se pudieron generar los reportes."}); }
+});
+
 for (const [route, sql] of Object.entries(endpoints)) {
   app.get("/api/" + route, requireAuth, async (_req, res) => {
     try {
