@@ -409,6 +409,18 @@ async function deleteUser(id) {
   catch (error) { $("notice").textContent = error.message; }
 }
 
+$("toggle-login-password").addEventListener("click", () => {
+  const input = $("login-password");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  const button = $("toggle-login-password");
+  button.setAttribute("aria-pressed", String(show));
+  button.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+  button.title = show ? "Ocultar contraseña" : "Mostrar contraseña";
+  button.innerHTML = show
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.2 4.1"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+});
 $("login-form").addEventListener("submit", async event => {
   event.preventDefault(); $("login-error").textContent = "";
   const email = $("login-email").value.trim(), password = $("login-password").value;
