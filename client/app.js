@@ -240,7 +240,7 @@ async function buildRecordFields(config, row) {
   }
 }
 async function deleteRecord(id) {
-  const config=recordConfigs[active]; if(!confirm("¿Eliminar este registro de " + config.title.toLowerCase() + " #" + id + "? Esta acción no se puede deshacer."))return;
+  const config=recordConfigs[active]; if(!confirm(active === "mantenimientos" ? "¿Anular el mantenimiento #" + id + "? Se conservará en el historial con estado Cancelado." : "¿Eliminar este registro de " + config.title.toLowerCase() + " #" + id + "? Esta acción no se puede deshacer."))return;
   try { await request("/api/"+active+"/"+id,{method:"DELETE"}); $("notice").textContent="Registro eliminado."; await load(); }
   catch(error){$("notice").textContent=error.message;}
 }
@@ -260,9 +260,9 @@ async function sendMaintenanceNotifications(manual = true) {
     const overdue = alerts.filter(a => a.estadoCiclo === "Vencido").length;
     const missing = alerts.filter(a => a.estadoCiclo === "Sin historial").length;
     const upcoming = alerts.filter(a => a.estadoCiclo === "Próximo").length;
-    new Notification("ManteniMax · Mantenimiento preventivo", {body: overdue + " vencidos · " + upcoming + " próximos · " + missing + " sin historial. Revisa el módulo Reportes."});
+    new Notification("ManteniMax · Mantenimiento preventivo", {body: overdue + " vencidos · " + upcoming + " próximos · " + missing + " sin historial. Abre Mantenimientos para revisar los equipos."});
     localStorage.setItem("manteniMax-notified-day", day);
-    if(manual)$("notice").textContent = "Notificación enviada al navegador: " + alerts.length + " equipos requieren atención.";
+    if(manual)$("notice").textContent = "Notificación de mantenimiento enviada: " + alerts.length + " equipos requieren atención."
   } catch(error) { if(manual)$("notice").textContent = error.message; }
 }
 $("enable-notifications").addEventListener("click", () => sendMaintenanceNotifications(true));
