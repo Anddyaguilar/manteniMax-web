@@ -345,7 +345,7 @@ function parseUserPayload(body, { passwordRequired = false } = {}) {
 app.get("/api/usuarios", requireAuth, requireAdmin, async (_req, res) => {
   try {
     const [rows] = await db.query(
-      "SELECT UsuarioID AS id, Nombre AS nombre, Email AS email, Rol AS rol, Activo AS activo, CreadoEn AS creadoEn FROM usuarios ORDER BY UsuarioID DESC"
+      "SELECT UsuarioID AS id, Nombre AS nombre, Email AS email, CASE WHEN LOWER(TRIM(Rol)) IN ('admin','administrador','administrator') THEN 'admin' ELSE 'usuario' END AS rol, Activo AS activo, CreadoEn AS creadoEn FROM usuarios ORDER BY UsuarioID DESC"
     );
     res.json(rows);
   } catch {
@@ -381,9 +381,9 @@ app.put("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async (r
     if (id === Number(req.session.userId) && (user.rol !== "admin" || !user.activo)) {
       return res.status(400).json({ error: "No puedes quitarte tus propios permisos de administrador ni desactivar tu cuenta." });
     }
-    const removesActiveAdmin = existing.Rol === "admin" && Number(existing.Activo) === 1 && (user.rol !== "admin" || user.activo !== 1);
+    const removesActiveAdmin = normalizeRole(existing.Rol) === "admin" && Number(existing.Activo) === 1 && (user.rol !== "admin" || user.activo !== 1);
     if (removesActiveAdmin) {
-      const [[count]] = await db.query("SELECT COUNT(*) AS total FROM usuarios WHERE Rol = 'admin' AND Activo = 1 AND UsuarioID <> ?", [id]);
+      const [[count]] = await db.query("SELECT COUNT(*) AS total FROM usuarios WHERE LOWER(TRIM(Rol)) IN ('admin','administrador','administrator') AND Activo = 1 AND UsuarioID <> ?", [id]);
       if (Number(count.total) < 1) return res.status(409).json({ error: "No puedes desactivar o degradar al último administrador activo." });
     }
     if (user.password) {
@@ -411,8 +411,8 @@ app.delete("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async
     const [rows] = await db.query("SELECT UsuarioID, Rol, Activo FROM usuarios WHERE UsuarioID = ? LIMIT 1", [id]);
     const user = rows[0];
     if (!user) return res.status(404).json({ error: "Usuario no encontrado." });
-    if (user.Rol === "admin" && Number(user.Activo) === 1) {
-      const [[count]] = await db.query("SELECT COUNT(*) AS total FROM usuarios WHERE Rol = 'admin' AND Activo = 1");
+    if (normalizeRole(user.Rol) === "admin" && Number(user.Activo) === 1) {
+      const [[count]] = await db.query("SELECT COUNT(*) AS total FROM usuarios WHERE LOWER(TRIM(Rol)) IN ('admin','administrador','administrator') AND Activo = 1");
       if (Number(count.total) <= 1) return res.status(409).json({ error: "No puedes eliminar al último administrador activo." });
     }
     await db.query("DELETE FROM usuarios WHERE UsuarioID = ?", [id]);
