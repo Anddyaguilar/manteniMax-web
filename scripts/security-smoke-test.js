@@ -34,12 +34,10 @@ async function main() {
     assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.ok(response.headers.get("strict-transport-security"), "Falta HSTS");
   });
-  await run("Endpoint de salud sin detalles internos", async () => {
+  await run("Endpoint de salud sin cuerpo ni detalles internos", async () => {
     const response = await request("/api/health");
-    assert.equal(response.status, 200, "Aplicación/base de datos no saludable (HTTP " + response.status + ")");
-    const body = await response.json();
-    assert.equal(body.status, "ok");
-    assert.equal(Object.hasOwn(body, "database"), false, "No debe exponer estado interno de conexión");
+    assert.equal(response.status, 204, "El chequeo debe responder 204 sin cuerpo (HTTP " + response.status + ")");
+    assert.equal(await response.text(), "", "El endpoint de salud no debe devolver datos");
   });
   await run("Alertas protegidas contra acceso anónimo", async () => {
     const response = await request("/api/mantenimientos/alertas");
