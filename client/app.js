@@ -19,6 +19,65 @@ let editingEquipmentId = null;
 let editingUserId = null;
 const $ = id => document.getElementById(id);
 
+const iconPaths = {
+  dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  equipos: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  mantenimientos: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/>',
+  insumos: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16"/><path d="M2 5h.01M2 10h.01M2 15h.01M2 20h.01"/>',
+  repuestos: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  ubicaciones: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  reportes: '<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/>',
+  usuarios: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/>',
+  refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/>',
+  logout: '<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M4 19v2h16v-2"/>',
+  save: '<path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-7h10v7"/>',
+  x: '<path d="m18 6-12 12M6 6l12 12"/>'
+};
+function makeIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", "18"); svg.setAttribute("height", "18");
+  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = iconPaths[name] || iconPaths.dashboard;
+  return svg;
+}
+function setButtonIcon(button, name, label, iconOnly = false) {
+  if (!button) return;
+  button.replaceChildren(makeIcon(name));
+  if (!iconOnly) {
+    const span = document.createElement("span"); span.textContent = label;
+    button.append(span); button.classList.add("with-icon");
+  } else {
+    button.setAttribute("aria-label", label); button.title = label; button.classList.add("icon-button");
+  }
+}
+function applyInterfaceIcons() {
+  document.querySelectorAll(".nav[data-view]").forEach(button => {
+    const span = button.querySelector("span");
+    if (!span) return;
+    const name = button.dataset.view === "dashboard" ? "dashboard" : button.dataset.view;
+    const oldIcon = button.querySelector("svg");
+    if (!oldIcon) { button.insertBefore(makeIcon(name), span); button.classList.add("nav-icon"); }
+    [...button.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).forEach(node => node.remove());
+  });
+  setButtonIcon($("logout"), "logout", "Cerrar sesión");
+  setButtonIcon($("refresh"), "refresh", "Actualizar");
+  setButtonIcon($("add-equipment"), "plus", "Agregar equipo");
+  setButtonIcon($("add-record"), "plus", "Agregar registro");
+  setButtonIcon($("add-user"), "plus", "Agregar usuario");
+  setButtonIcon($("enable-notifications"), "bell", "Activar notificaciones");
+  setButtonIcon($("export-report"), "download", "Exportar CSV");
+  setButtonIcon($("cancel-equipment"), "x", "Cancelar");
+  setButtonIcon($("cancel-record"), "x", "Cancelar");
+  setButtonIcon($("cancel-user"), "x", "Cancelar");
+}
+
+
 async function request(url, options = {}) {
   const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
   if (options.method && !["GET","HEAD"].includes(options.method.toUpperCase()) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -93,10 +152,10 @@ function renderRows(rows, defs, module = active) {
     });
     if (module === "equipos") {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
-      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; setButtonIcon(edit, "edit", "Editar", true);
       edit.addEventListener("click", () => openEquipmentEdit(row.id)); wrap.append(edit);
       if (isAdmin()) {
-        const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
+        const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; setButtonIcon(del, "trash", "Eliminar", true);
         del.addEventListener("click", () => deleteEquipment(row.id)); wrap.append(del);
       }
       td.append(wrap); tr.append(td);
@@ -105,7 +164,7 @@ function renderRows(rows, defs, module = active) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
       edit.addEventListener("click", () => openRecordEdit(row.id)); wrap.append(edit);
-      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = module === "mantenimientos" ? "Anular" : "Eliminar";
+      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; setButtonIcon(del, module === "mantenimientos" ? "x" : "trash", module === "mantenimientos" ? "Anular mantenimiento" : "Eliminar", true);
       del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del);
       td.append(wrap); tr.append(td);
     }
@@ -396,4 +455,5 @@ $("user-form").addEventListener("submit", async event => {
   } catch (error) { $("user-error").textContent = error.message; }
 });
 
+applyInterfaceIcons();
 startSession();
