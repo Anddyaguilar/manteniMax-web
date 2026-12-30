@@ -1,5 +1,4 @@
 #mantenimax-offline-screen{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:auto;padding:24px;background:radial-gradient(ellipse at 50% 42%,#f4f9ff 0%,#fff 68%);color:#26364b;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;animation:offline-appear .28s ease-out both}
-# m-placeholder{display:none}
 .offline-card{width:min(100%,510px);text-align:center;margin:auto;padding:12px 0}
 .offline-brand{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:800;font-size:14px;color:#27394e}
 .offline-brand-icon{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#2f86d8;color:white;font-weight:900;box-shadow:0 4px 10px #2f86d82a}
@@ -30,7 +29,7 @@
 .offline-description{max-width:410px;margin:13px auto 18px;color:#7a8797;font-size:14px;line-height:1.7}
 .offline-status{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 auto 18px;color:#687789;font-size:12px}
 .offline-status-dot{width:8px;height:8px;border-radius:50%;background:#e66b70;box-shadow:0 0 0 4px #e66b7018;animation:offline-blink 1.4s ease-in-out infinite}
-.offline-retry{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:0 19px;border:0;border-radius:11px;background:#2f86d8;color:#fff;font:700 14px inherit;cursor:pointer;box-shadow:0 7px 16px #2f86d82b;transition:transform .2s,background .2s}
+.offline-retry{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:0 19px;border:0;border-radius:11px;background:#2f86d8;color:#fff;font:700 14px/1.2 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;box-shadow:0 7px 16px #2f86d82b;transition:transform .2s,background .2s}
 .offline-retry:hover{background:#2678c6;transform:translateY(-2px)}.offline-retry:focus-visible{outline:3px solid #8fc8ff;outline-offset:4px}
 .offline-note{max-width:370px;margin:18px auto 0;color:#9aa5b2;font-size:11px;line-height:1.6}
 .offline-screen-leaving{animation:offline-leave .2s ease-in both!important}
