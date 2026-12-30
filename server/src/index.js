@@ -80,8 +80,12 @@ function requireAuth(req, res, next) {
   }
   next();
 }
+function normalizeRole(value) {
+  const role = String(value || "").trim().toLowerCase();
+  return ["admin", "administrador", "administrator"].includes(role) ? "admin" : "user";
+}
 function requireAdmin(req, res, next) {
-  if (req.session?.role !== "admin") {
+  if (normalizeRole(req.session?.role) !== "admin") {
     return res.status(403).json({ error: "Esta operación requiere permisos de administrador." });
   }
   next();
@@ -155,17 +159,17 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
       userId: user.id,
       email: user.email,
       nombre: user.nombre,
-      role: user.rol,
+      role: normalizeRole(user.rol),
       csrfToken: randomBytes(32).toString("hex")
     };
-    res.json({ user: { id: user.id, email: user.email, nombre: user.nombre, rol: user.rol }, csrfToken: req.session.csrfToken });
+    res.json({ user: { id: user.id, email: user.email, nombre: user.nombre, rol: normalizeRole(user.rol) }, csrfToken: req.session.csrfToken });
   } catch {
     res.status(500).json({ error: "No se pudo iniciar sesión." });
   }
 });
 
 app.get("/api/auth/me", requireAuth, (req, res) => {
-  res.json({ user: { id: req.session.userId, email: req.session.email, nombre: req.session.nombre, rol: req.session.role }, csrfToken: req.session.csrfToken });
+  res.json({ user: { id: req.session.userId, email: req.session.email, nombre: req.session.nombre, rol: normalizeRole(req.session.role) }, csrfToken: req.session.csrfToken });
 });
 app.post("/api/auth/logout", csrfProtection, (req, res) => {
   req.session = null;
