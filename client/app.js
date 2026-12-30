@@ -91,8 +91,11 @@ function renderRows(rows, defs, module = active) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
       edit.addEventListener("click", () => openRecordEdit(row.id)); wrap.append(edit);
-      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
-      del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del); td.append(wrap); tr.append(td);
+      if (module !== "mantenimientos") {
+        const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
+        del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del);
+      }
+      td.append(wrap); tr.append(td);
     }
     if (module === "usuarios" && currentUser?.rol === "admin") {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
@@ -154,7 +157,7 @@ async function load() {
   }
 }
 async function startSession() {
-  try { const result = await request("/api/auth/me"); csrfToken = result.csrfToken; showApp(result.user); await load(); }
+  try { const result = await request("/api/auth/me"); csrfToken = result.csrfToken; showApp(result.user); await load(); if ("Notification" in window && Notification.permission === "granted") sendMaintenanceNotifications(false); }
   catch { showLogin(); }
 }
 function hideEquipmentForm() { $("equipment-form").reset(); updateEquipmentFields(); $("equipment-form").hidden = true; $("equipment-error").textContent = ""; editingEquipmentId = null; $("equipment-form-title").textContent = "Registrar equipo"; }
@@ -240,24 +243,27 @@ async function deleteRecord(id) {
   try { await request("/api/"+active+"/"+id,{method:"DELETE"}); $("notice").textContent="Registro eliminado."; await load(); }
   catch(error){$("notice").textContent=error.message;}
 }
-async function sendMaintenanceNotifications() {
-  if (!("Notification" in window)) { $("notice").textContent = "Este navegador no admite notificaciones del sistema."; return; }
-  if (Notification.permission === "default") {
+async function sendMaintenanceNotifications(manual = true) {
+  if (!("Notification" in window)) { if(manual)$("notice").textContent = "Este navegador no admite notificaciones del sistema."; return; }
+  if (Notification.permission === "default" && manual) {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") { $("notice").textContent = "No se concedió permiso para notificaciones."; return; }
   }
-  if (Notification.permission !== "granted") { $("notice").textContent = "Activa los permisos de notificación del sitio desde el navegador."; return; }
+  if (Notification.permission !== "granted") { if(manual)$("notice").textContent = "Pulsa Activar notificaciones y permite las notificaciones del sitio."; return; }
   try {
     const alerts = await request("/api/mantenimientos/alertas");
-    if (!alerts.length) { $("notice").textContent = "No hay mantenimientos vencidos ni próximos en los siguientes 30 días."; return; }
+    if (!alerts.length) { if(manual)$("notice").textContent = "No hay mantenimientos vencidos ni próximos en los siguientes 30 días."; return; }
+    const day = new Date().toISOString().slice(0,10);
+    if (!manual && localStorage.getItem("manteniMax-notified-day") === day) return;
     const overdue = alerts.filter(a => a.estadoCiclo === "Vencido").length;
     const missing = alerts.filter(a => a.estadoCiclo === "Sin historial").length;
     const upcoming = alerts.filter(a => a.estadoCiclo === "Próximo").length;
     new Notification("ManteniMax · Mantenimiento preventivo", {body: overdue + " vencidos · " + upcoming + " próximos · " + missing + " sin historial. Revisa el módulo Reportes."});
-    $("notice").textContent = "Notificación enviada al navegador: " + alerts.length + " equipos requieren atención.";
-  } catch(error) { $("notice").textContent = error.message; }
+    localStorage.setItem("manteniMax-notified-day", day);
+    if(manual)$("notice").textContent = "Notificación enviada al navegador: " + alerts.length + " equipos requieren atención.";
+  } catch(error) { if(manual)$("notice").textContent = error.message; }
 }
-$("enable-notifications").addEventListener("click", sendMaintenanceNotifications);
+$("enable-notifications").addEventListener("click", () => sendMaintenanceNotifications(true));
 $("add-record").addEventListener("click",openRecordCreate);
 $("cancel-record").addEventListener("click",hideRecordForm);
 $("record-form").addEventListener("submit",async event=>{
@@ -301,7 +307,7 @@ $("login-form").addEventListener("submit", async event => {
     const result = await request("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
     csrfToken = result.csrfToken; showApp(result.user); $("login-form").reset(); active = "dashboard";
     document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === active));
-    $("page-title").textContent = titles[active]; $("table-title").textContent = "Actividad del sistema"; await load();
+    $("page-title").textContent = titles[active]; $("table-title").textContent = "Actividad del sistema"; await load(); if ("Notification" in window && Notification.permission === "granted") sendMaintenanceNotifications(false);
   } catch (error) { $("login-error").textContent = error.message; }
 });
 $("logout").addEventListener("click", async () => {
