@@ -17,6 +17,7 @@ let usersCache = [];
 let reportRowsCache = [];
 let editingEquipmentId = null;
 let editingUserId = null;
+let loadSequence = 0;
 const $ = id => document.getElementById(id);
 
 const iconPaths = {
@@ -128,7 +129,7 @@ function renderRows(rows, defs, module = active) {
   head.replaceChildren(); body.replaceChildren();
   const trh = document.createElement("tr");
   defs.forEach(([, label]) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = label; trh.append(th); });
-  if (module === "equipos") {
+  if (module === "equipos" && isAdmin()) {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
   if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && isAdmin()) { const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th); }
@@ -150,7 +151,7 @@ function renderRows(rows, defs, module = active) {
       if (module === "usuarios" && key === "rol") value = value === "admin" ? "Administrador" : "Usuario común";
       td.textContent = cellValue(value, key); tr.append(td);
     });
-    if (module === "equipos") {
+    if (module === "equipos" && isAdmin()) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; setButtonIcon(edit, "edit", "Editar", true);
       edit.addEventListener("click", () => openEquipmentEdit(row.id)); wrap.append(edit);
@@ -162,7 +163,7 @@ function renderRows(rows, defs, module = active) {
     }
     if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && isAdmin()) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
-      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; setButtonIcon(edit, "edit", "Editar", true);
       edit.addEventListener("click", () => openRecordEdit(row.id)); wrap.append(edit);
       const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; setButtonIcon(del, module === "mantenimientos" ? "x" : "trash", module === "mantenimientos" ? "Anular mantenimiento" : "Eliminar", true);
       del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del);
@@ -170,9 +171,9 @@ function renderRows(rows, defs, module = active) {
     }
     if (module === "usuarios" && isAdmin()) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
-      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; setButtonIcon(edit, "edit", "Editar", true);
       edit.addEventListener("click", () => openUserEdit(row.id)); wrap.append(edit);
-      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
+      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; setButtonIcon(del, "trash", "Eliminar", true);
       del.disabled = Number(row.id) === Number(currentUser.id);
       del.addEventListener("click", () => deleteUser(row.id)); wrap.append(del);
       td.append(wrap); tr.append(td);
@@ -187,8 +188,9 @@ async function loadLocations() {
   for (const loc of locations) { const option = document.createElement("option"); option.value = String(loc.id); option.textContent = loc.nombre; select.append(option); }
 }
 async function load() {
+  const sequence = ++loadSequence;
   $("notice").textContent = "Cargando datos…";
-  $("add-equipment").hidden = active !== "equipos";
+  $("add-equipment").hidden = active !== "equipos" || !isAdmin();
   $("add-user").hidden = active !== "usuarios" || !isAdmin();
   $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || !isAdmin();
   $("metrics").hidden = active !== "dashboard";
@@ -197,9 +199,11 @@ async function load() {
   try {
     if (active === "usuarios") {
       usersCache = await request("/api/usuarios");
+      if (sequence !== loadSequence) return;
       renderRows(usersCache, columns.usuarios, "usuarios");
     } else {
       const d = await request("/api/dashboard");
+      if (sequence !== loadSequence) return;
       $("m-equipos").textContent = d.equipos; $("m-mantenimientos").textContent = d.mantenimientos;
       $("m-insumos").textContent = d.insumos; $("m-alertas").textContent = d.alertas;
       if (active === "dashboard") {
@@ -212,6 +216,7 @@ async function load() {
         ], columns.dashboard);
       } else if (active === "reportes") {
         const report = await request("/api/reportes");
+        if (sequence !== loadSequence) return;
         const rows = [...report.resumen, ...report.ciclo.map(item => ({
           indicador: "Ciclo · " + (item.codigo ? item.codigo + " · " : "") + item.equipo,
           valor: item.proximoMantenimiento ? "Último: " + (item.ultimoMantenimiento || "sin dato") + " · Próximo: " + item.proximoMantenimiento : "Sin mantenimiento completado registrado"
@@ -220,12 +225,14 @@ async function load() {
         renderRows(rows, columns.reportes);
       } else {
         const result = await request("/api/" + active);
+        if (sequence !== loadSequence) return;
         if (active === "equipos") equipmentCache = result;
         renderRows(result, columns[active], active);
       }
     }
     $("notice").textContent = "Información cargada correctamente.";
   } catch (error) {
+    if (sequence !== loadSequence) return;
     $("notice").textContent = error.message;
     renderRows([], columns[active] || columns.dashboard, active);
   }
@@ -343,7 +350,7 @@ function exportReportCsv() {
   if (!reportRowsCache.length) { $("notice").textContent = "No hay datos para exportar. Actualiza el reporte primero."; return; }
   const escapeCell = value => {
     let text = value === null || value === undefined ? "" : String(value);
-    if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+    if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
   const csv = ["Indicador,Valor", ...reportRowsCache.map(row => [row.indicador,row.valor].map(escapeCell).join(","))].join("\r\n");
