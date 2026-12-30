@@ -383,12 +383,13 @@ app.put("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async (r
     }
     if (user.password) {
       const hash = await bcrypt.hash(user.password, 12);
-      await db.query("UPDATE usuarios SET Nombre=?, Email=?, PasswordHash=?, Rol=?, Activo=? WHERE UsuarioID=?", [user.nombre, user.email, hash, user.rol, user.activo, id]);
+      await db.query("UPDATE usuarios SET Nombre=?, Email=?, PasswordHash=?, Rol=?, Activo=?, SesionVersion=SesionVersion+1 WHERE UsuarioID=?", [user.nombre, user.email, hash, user.rol, user.activo, id]);
     } else {
-      await db.query("UPDATE usuarios SET Nombre=?, Email=?, Rol=?, Activo=? WHERE UsuarioID=?", [user.nombre, user.email, user.rol, user.activo, id]);
+      await db.query("UPDATE usuarios SET Nombre=?, Email=?, Rol=?, Activo=?, SesionVersion=SesionVersion+1 WHERE UsuarioID=?", [user.nombre, user.email, user.rol, user.activo, id]);
     }
     if (id === Number(req.session.userId)) {
-      req.session = { ...req.session, email: user.email, nombre: user.nombre, role: user.rol };
+      const [[freshUser]] = await db.query("SELECT SesionVersion FROM usuarios WHERE UsuarioID = ?", [id]);
+      req.session = { ...req.session, email: user.email, nombre: user.nombre, role: user.rol, version: Number(freshUser.SesionVersion) };
     }
     res.json({ message: "Usuario actualizado correctamente." });
   } catch (err) {
