@@ -24,7 +24,7 @@ Si la base de datos ya contiene usuarios, no se crea otro administrador automát
 
 ## Migraciones antes del despliegue
 
-En una base TiDB ya existente, ejecuta primero `server/sql/migrations/2026-12-30-session-version.sql` desde el SQL Editor de TiDB Cloud. Añade `SesionVersion` a `usuarios`; el servidor actualizado la necesita para validar y revocar sesiones. Haz una copia de seguridad antes de ejecutar cambios de esquema. No pruebes el login ni despliegues el servidor actualizado hasta que la migración termine correctamente.
+En una base TiDB ya existente, ejecuta primero `server/sql/migrations/2026-12-30-session-version.sql` y `server/sql/migrations/2026-12-30-stock-audit.sql` desde el SQL Editor de TiDB Cloud. La primera añade `SesionVersion` a `usuarios`; la segunda crea el registro de auditoría de cambios de inventario. Haz una copia de seguridad antes de ejecutar cambios de esquema. El servidor actualizado necesita ambas migraciones para completar todas las funciones nuevas. No pruebes el login hasta que la primera migración termine correctamente.
 
 ## Despliegue
 
