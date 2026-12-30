@@ -188,7 +188,7 @@ app.get("/api/dashboard", requireAuth, async (_req, res) => {
 });
 
 const endpoints = {
-  equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.e.Procesador AS procesador, e.RAM AS ram, e.Almacenamiento AS almacenamiento, e.SistemaOperativo AS sistemaOperativo, e.Tecnologia AS tecnologia, e.Conexion AS conexion, e.Resolucion AS resolucion, e.Color AS color, e.Capacidad AS capacidad, e.DireccionIP AS direccionIP, e.Observaciones AS observaciones, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
+  equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.Procesador AS procesador, e.RAM AS ram, e.Almacenamiento AS almacenamiento, e.SistemaOperativo AS sistemaOperativo, e.Tecnologia AS tecnologia, e.Conexion AS conexion, e.Resolucion AS resolucion, e.Color AS color, e.Capacidad AS capacidad, e.DireccionIP AS direccionIP, e.Observaciones AS observaciones, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
   mantenimientos: "SELECT MantenimientoID AS id, EquipoID AS equipo, Tipo AS tipo, Fecha AS fecha, Descripcion AS descripcion, Estado AS estado, Tecnico AS tecnico FROM mantenimientos ORDER BY Fecha DESC",
   insumos: "SELECT InsumoID AS id, Nombre AS nombre, Existencia AS existencia, StockMinimo AS minimo, Unidad AS unidad FROM insumos ORDER BY Nombre",
   repuestos: "SELECT RepuestoID AS id, Codigo AS codigo, Nombre AS nombre, ExistenciaBuena AS existencia, ExistenciaDanada AS danados, StockMinimo AS minimo FROM repuestos ORDER BY Nombre",
@@ -207,21 +207,18 @@ for (const [route, sql] of Object.entries(endpoints)) {
 
 app.post("/api/equipos", requireAuth, csrfProtection, async (req, res) => {
   const b = req.body || {};
-  const codigo = cleanString(b.codigo, 80);
-  const nombre = cleanString(b.nombre, 180, { required: true });
-  const tipo = cleanString(b.tipo, 100);
-  const marca = cleanString(b.marca, 100);
-  const modelo = cleanString(b.modelo, 100);
-  const procesador = cleanString(b.procesador, 180);\n  const ram = cleanString(b.ram, 80);\n  const almacenamiento = cleanString(b.almacenamiento, 120);\n  const sistemaOperativo = cleanString(b.sistemaOperativo, 120);\n  const tecnologia = cleanString(b.tecnologia, 100);\n  const conexion = cleanString(b.conexion, 120);\n  const resolucion = cleanString(b.resolucion, 120);\n  const color = b.color === "" || b.color === null || b.color === undefined ? null : (b.color === true || b.color === 1 || b.color === "1" ? 1 : 0);\n  const capacidad = cleanString(b.capacidad, 120);\n  const direccionIP = cleanString(b.direccionIP, 45);\n  const observaciones = cleanString(b.observaciones, 5000);
-  const estado = cleanString(b.estado ?? "Activo", 40, { required: true });
-  const fechaCompra = validDate(b.fechaCompra);
+  const codigo = cleanString(b.codigo, 80), nombre = cleanString(b.nombre, 180, { required: true });
+  const tipo = cleanString(b.tipo, 100), marca = cleanString(b.marca, 100), modelo = cleanString(b.modelo, 100);
+  const procesador = cleanString(b.procesador, 180), ram = cleanString(b.ram, 80), almacenamiento = cleanString(b.almacenamiento, 120);
+  const sistemaOperativo = cleanString(b.sistemaOperativo, 120), tecnologia = cleanString(b.tecnologia, 100);
+  const conexion = cleanString(b.conexion, 120), resolucion = cleanString(b.resolucion, 120);
+  const color = b.color === "" || b.color === null || b.color === undefined ? null : (b.color === true || b.color === 1 || b.color === "1" ? 1 : 0);
+  const capacidad = cleanString(b.capacidad, 120), direccionIP = cleanString(b.direccionIP, 45), observaciones = cleanString(b.observaciones, 5000);
+  const estado = cleanString(b.estado ?? "Activo", 40, { required: true }), fechaCompra = validDate(b.fechaCompra);
   const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
   if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || procesador === undefined || ram === undefined || almacenamiento === undefined || sistemaOperativo === undefined || tecnologia === undefined || conexion === undefined || resolucion === undefined || capacidad === undefined || direccionIP === undefined || observaciones === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
   try {
-    const [result] = await db.query(
-      "INSERT INTO equipos (Codigo, Nombre, Tipo, Marca, Modelo, NumeroSerie, UbicacionID, Estado, FechaCompra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [codigo, nombre, tipo, marca, modelo, numeroSerie, ubicacionId, estado, fechaCompra]
-    );
+    const [result] = await db.query("INSERT INTO equipos (Codigo, Nombre, Tipo, Marca, Modelo, Procesador, RAM, Almacenamiento, SistemaOperativo, Tecnologia, Conexion, Resolucion, Color, Capacidad, DireccionIP, Observaciones, UbicacionID, Estado, FechaCompra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [codigo, nombre, tipo, marca, modelo, procesador, ram, almacenamiento, sistemaOperativo, tecnologia, conexion, resolucion, color, capacidad, direccionIP, observaciones, ubicacionId, estado, fechaCompra]);
     res.status(201).json({ id: result.insertId, message: "Equipo registrado correctamente." });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "Ya existe un equipo con ese código." });
@@ -234,16 +231,16 @@ app.put("/api/equipos/:id", requireAuth, csrfProtection, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de equipo inválido." });
   const b = req.body || {};
-  const codigo = cleanString(b.codigo, 80);
-  const nombre = cleanString(b.nombre, 180, { required: true });
-  const tipo = cleanString(b.tipo, 100);
-  const marca = cleanString(b.marca, 100);
-  const modelo = cleanString(b.modelo, 100);
-  const numeroSerie = cleanString(b.numeroSerie, 150);
-  const estado = cleanString(b.estado ?? "Activo", 40, { required: true });
-  const fechaCompra = validDate(b.fechaCompra);
+  const codigo = cleanString(b.codigo, 80), nombre = cleanString(b.nombre, 180, { required: true });
+  const tipo = cleanString(b.tipo, 100), marca = cleanString(b.marca, 100), modelo = cleanString(b.modelo, 100);
+  const procesador = cleanString(b.procesador, 180), ram = cleanString(b.ram, 80), almacenamiento = cleanString(b.almacenamiento, 120);
+  const sistemaOperativo = cleanString(b.sistemaOperativo, 120), tecnologia = cleanString(b.tecnologia, 100);
+  const conexion = cleanString(b.conexion, 120), resolucion = cleanString(b.resolucion, 120);
+  const color = b.color === "" || b.color === null || b.color === undefined ? null : (b.color === true || b.color === 1 || b.color === "1" ? 1 : 0);
+  const capacidad = cleanString(b.capacidad, 120), direccionIP = cleanString(b.direccionIP, 45), observaciones = cleanString(b.observaciones, 5000);
+  const estado = cleanString(b.estado ?? "Activo", 40, { required: true }), fechaCompra = validDate(b.fechaCompra);
   const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
-  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || numeroSerie === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
+  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || procesador === undefined || ram === undefined || almacenamiento === undefined || sistemaOperativo === undefined || tecnologia === undefined || conexion === undefined || resolucion === undefined || capacidad === undefined || direccionIP === undefined || observaciones === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
   try {
     const [result] = await db.query("UPDATE equipos SET Codigo=?, Nombre=?, Tipo=?, Marca=?, Modelo=?, Procesador=?, RAM=?, Almacenamiento=?, SistemaOperativo=?, Tecnologia=?, Conexion=?, Resolucion=?, Color=?, Capacidad=?, DireccionIP=?, Observaciones=?, UbicacionID=?, Estado=?, FechaCompra=? WHERE EquipoID=?", [codigo, nombre, tipo, marca, modelo, procesador, ram, almacenamiento, sistemaOperativo, tecnologia, conexion, resolucion, color, capacidad, direccionIP, observaciones, ubicacionId, estado, fechaCompra, id]);
     if (!result.affectedRows) return res.status(404).json({ error: "Equipo no encontrado." });
