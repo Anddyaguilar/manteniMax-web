@@ -29,3 +29,77 @@
 .password-toggle:focus-visible{outline:2px solid #9bbcff}
 @media(max-width:480px){.login-card{padding:26px 20px}.login-card .password-input-wrap input{height:46px;padding-right:46px!important}.password-toggle{right:9px;width:28px;height:28px}}
 
+
+
+/* Responsive general: móviles, tablets y pantallas estrechas */
+html{width:100%;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}
+body{width:100%;max-width:100%;overflow-x:hidden}
+img,svg,video,canvas{max-width:100%}
+button,input,select,textarea{font:inherit}
+input,select,textarea{max-width:100%;font-size:16px}
+.app-shell,main,.panel,.equipment-form,.login-screen,.login-card{min-width:0}
+main{min-width:0}
+.table-wrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.table-wrap table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
+td,th{overflow-wrap:anywhere}
+.form-grid>*{min-width:0}
+.form-grid input,.form-grid select,.form-grid textarea{min-height:44px}
+button,.button,.nav{touch-action:manipulation}
+@media(max-width:700px){
+  .app-shell{display:flex;flex-direction:column;width:100%}
+  .sidebar{width:100%;min-height:0;padding:12px 10px;position:relative}
+  .brand{padding:0 6px 12px;gap:10px}
+  .brand-icon{width:38px;height:38px;border-radius:11px}
+  .sidebar nav{display:flex;flex-wrap:nowrap;gap:6px;width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0 7px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .nav{flex:0 0 auto;white-space:nowrap;min-height:42px;padding:10px 12px;font-size:14px}
+  main{width:100%;max-width:none;margin:0;padding:20px 12px 28px}
+  header{width:100%;gap:14px;flex-direction:column;align-items:stretch}
+  header>div:first-child{min-width:0}
+  header h1{font-size:clamp(24px,6vw,31px);overflow-wrap:anywhere}
+  .header-actions{display:flex;width:100%;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .header-actions .status{white-space:normal}
+  .header-actions .button{min-height:42px}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:18px 0}
+  .metric{min-width:0;padding:13px 12px;border-radius:12px}
+  .metric span{font-size:12px;line-height:1.35;display:block;overflow-wrap:anywhere}
+  .metric strong{font-size:clamp(23px,7vw,30px);margin:8px 0 5px;overflow-wrap:anywhere}
+  .metric small{font-size:11px;line-height:1.35}
+  .panel{min-width:0;padding:13px 11px;border-radius:13px}
+  .panel-head{width:100%;gap:12px;align-items:stretch}
+  .panel-head>div:first-child{min-width:0}
+  .panel-head h2{font-size:18px;overflow-wrap:anywhere}
+  .panel-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+  .panel-actions .button{width:100%;min-width:0;min-height:42px;padding:10px 8px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+  .equipment-form{padding:13px 10px;margin:14px 0}
+  .form-grid,#user-form .form-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .form-heading{align-items:flex-start;flex-wrap:wrap}
+  .form-heading h3{font-size:16px}
+  .form-heading .button{min-height:40px}
+  .form-grid label{min-width:0;overflow-wrap:anywhere}
+  .form-grid input,.form-grid select,.form-grid textarea{width:100%;min-width:0}
+  .row-actions{flex-wrap:wrap}
+  .row-actions .button.icon-button{min-width:36px;min-height:36px}
+  .table-wrap{margin:0 -2px;width:calc(100% + 4px)}
+  table{min-width:600px}
+  th,td{padding:11px 10px;font-size:12px}
+  .notice{overflow-wrap:anywhere}
+  footer{padding:22px 8px;font-size:11px}
+}
+@media(max-width:380px){
+  main{padding:16px 9px}
+  .metrics{gap:7px}
+  .metric{padding:11px 9px}
+  .panel{padding:11px 8px}
+  .panel-actions{grid-template-columns:minmax(0,1fr)}
+  .login-screen{padding:14px}
+  .login-card{padding:24px 17px;width:100%;border-radius:16px}
+  .login-card h1{font-size:23px}
+  .header-actions{align-items:stretch}
+  .header-actions .button{flex:1}
+}
+@media(hover:none){
+  .nav:hover,.button:hover,.password-toggle:hover{filter:none;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
