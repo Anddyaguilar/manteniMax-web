@@ -576,7 +576,8 @@ app.use("/api", (err, _req, res, _next) => {
   res.status(500).json({ error: "Error interno del servidor." });
 });
 app.use(express.static(path.join(__dirname, "../../client"), { dotfiles: "deny", index: false, maxAge: production ? "1h" : 0 }));
-app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "../../client/index.html")));
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "../../client/index.html")));
+app.get("*", (_req, res) => res.status(404).sendFile(path.join(__dirname, "../../client/404.html")));
 
 const port = process.env.PORT || 3000;
 initialize().then(() => {
