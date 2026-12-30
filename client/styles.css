@@ -21,4 +21,11 @@
 
 
 /* Campo de contraseña con control de visibilidad */
-.password-input-wrap{position:relative;width:100%;display:flex;align-items:center}.password-input-wrap input{width:100%;padding-right:48px!important}.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:#52627a;cursor:pointer}.password-toggle:hover{background:#edf2f8;color:#214b91}.password-toggle svg{width:20px;height:20px}.password-toggle:focus-visible{outline:3px solid #9bbcff;outline-offset:1px}
+.password-input-wrap{position:relative;display:block;width:100%;min-width:0}
+.login-card .password-input-wrap input{display:block;width:100%;height:46px;margin:0;padding:11px 48px 11px 12px!important;box-sizing:border-box}
+.password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:0!important;outline-offset:2px;border-radius:0;background:transparent!important;color:#52627a;cursor:pointer;line-height:0;box-shadow:none!important;appearance:none;-webkit-appearance:none}
+.password-toggle:hover,.password-toggle:active{background:transparent!important;color:#214b91}
+.password-toggle svg{display:block;width:21px;height:21px;flex:none}
+.password-toggle:focus-visible{outline:2px solid #9bbcff}
+@media(max-width:480px){.login-card{padding:26px 20px}.login-card .password-input-wrap input{height:46px;padding-right:46px!important}.password-toggle{right:9px;width:28px;height:28px}}
+
