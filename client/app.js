@@ -436,6 +436,11 @@ $("logout").addEventListener("click", async () => {
   showLogin("Has cerrado la sesión.");
 });
 document.querySelectorAll(".nav").forEach(btn => btn.addEventListener("click", async () => {
+  const menuToggle = $("mobile-menu-toggle");
+  const sidebar = document.querySelector(".sidebar");
+  sidebar.classList.remove("menu-open");
+  menuToggle.setAttribute("aria-expanded", "false");
+  menuToggle.setAttribute("aria-label", "Abrir menú");
   active = btn.dataset.view;
   $("metrics").hidden = active !== "dashboard";
   if (active === "usuarios" && !isAdmin()) { active = "dashboard"; $("notice").textContent = "No tienes permiso para gestionar usuarios."; }
@@ -484,6 +489,29 @@ $("user-form").addEventListener("submit", async event => {
     }
     await load();
   } catch (error) { $("user-error").textContent = error.message; }
+});
+
+const mobileMenuToggle = $("mobile-menu-toggle");
+const mobileSidebar = document.querySelector(".sidebar");
+mobileMenuToggle.addEventListener("click", () => {
+  const open = mobileSidebar.classList.toggle("menu-open");
+  mobileMenuToggle.setAttribute("aria-expanded", String(open));
+  mobileMenuToggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && mobileSidebar.classList.contains("menu-open")) {
+    mobileSidebar.classList.remove("menu-open");
+    mobileMenuToggle.setAttribute("aria-expanded", "false");
+    mobileMenuToggle.setAttribute("aria-label", "Abrir menú");
+    mobileMenuToggle.focus();
+  }
+});
+window.addEventListener("resize", () => {
+  if (window.innerWidth > 700) {
+    mobileSidebar.classList.remove("menu-open");
+    mobileMenuToggle.setAttribute("aria-expanded", "false");
+    mobileMenuToggle.setAttribute("aria-label", "Abrir menú");
+  }
 });
 
 applyInterfaceIcons();
