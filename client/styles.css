@@ -103,3 +103,24 @@ button,.button,.nav{touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Menú hamburguesa real para móvil */
+.menu-toggle{display:none;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:#233655;color:#fff;cursor:pointer}
+.menu-toggle svg{width:23px;height:23px}
+.menu-toggle .close-icon{display:none}
+.menu-toggle:focus-visible{outline:3px solid #9bbcff;outline-offset:2px}
+.brand-copy{min-width:0}
+@media(max-width:700px){
+  .sidebar{padding:12px 12px 10px}
+  .sidebar .brand{display:flex;align-items:center;gap:10px;width:100%;padding:0 2px 0}
+  .brand-copy{flex:1}
+  .menu-toggle{display:inline-flex;margin-left:auto}
+  .sidebar nav{display:none;flex-direction:column;align-items:stretch;gap:5px;width:100%;padding:12px 0 2px;overflow:visible}
+  .sidebar.menu-open nav{display:flex}
+  .sidebar nav .nav{width:100%;flex:0 0 auto;justify-content:flex-start;white-space:normal;padding:11px 13px;min-height:44px}
+  .sidebar.menu-open .menu-toggle .menu-icon{display:none}
+  .sidebar.menu-open .menu-toggle .close-icon{display:block}
+  .sidebar:not(.menu-open) .menu-toggle .menu-icon{display:block}
+  .sidebar:not(.menu-open) .menu-toggle .close-icon{display:none}
+}
