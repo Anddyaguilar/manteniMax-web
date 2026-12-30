@@ -18,17 +18,22 @@ Nunca pongas contraseñas en GitHub, en el navegador ni en mensajes. Introduce l
 
 ## Primera cuenta
 
-Al iniciar el servidor, se crea la tabla `usuarios` automáticamente. Si no existen usuarios y están configuradas `ADMIN_EMAIL` y `ADMIN_PASSWORD`, se crea una cuenta administradora con contraseña almacenada como hash bcrypt. Las variables se usan únicamente para el primer usuario; cambiar esas variables no cambia la contraseña de una cuenta que ya exista. Guarda la contraseña en un gestor seguro. Para cambiarla después, se debe implementar un flujo administrativo de restablecimiento o ejecutar una actualización controlada del hash en la base de datos.
+La tabla `usuarios` no se crea automáticamente en una base de datos vacía. Debes ejecutar `server/sql/schema.sql` una vez antes del primer arranque. Si no existen usuarios y están configuradas `ADMIN_EMAIL` y `ADMIN_PASSWORD`, se crea una cuenta administradora con contraseña almacenada como hash bcrypt. Las variables se usan únicamente para el primer usuario; cambiar esas variables no cambia la contraseña de una cuenta que ya exista. Guarda la contraseña en un gestor seguro. Para cambiarla después, se debe implementar un flujo administrativo de restablecimiento o ejecutar una actualización controlada del hash en la base de datos.
 
 Si la base de datos ya contiene usuarios, no se crea otro administrador automáticamente. No existe registro público de cuentas.
 
+## Migraciones antes del despliegue
+
+En una base TiDB ya existente, ejecuta primero `server/sql/migrations/2026-12-30-session-version.sql` desde el SQL Editor de TiDB Cloud. Añade `SesionVersion` a `usuarios`; el servidor actualizado la necesita para validar y revocar sesiones. Haz una copia de seguridad antes de ejecutar cambios de esquema. No pruebes el login ni despliegues el servidor actualizado hasta que la migración termine correctamente.
+
 ## Despliegue
 
-1. Render despliega automáticamente los cambios de la rama `main`.
-2. Espera a que el despliegue termine correctamente.
-3. Comprueba `https://mantenimax-web.onrender.com/api/health`. Debe devolver `{"status":"ok","database":"connected"}`.
-4. Abre la URL principal e inicia sesión con `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
-5. Entra en **Equipos** y prueba **Agregar equipo**.
+1. Aplica las migraciones SQL indicadas antes de desplegar código que las requiera.
+2. Render despliega automáticamente los cambios de la rama `main`.
+3. Espera a que el despliegue termine correctamente.
+4. Comprueba `https://mantenimax-web.onrender.com/api/health`. Debe devolver `{"status":"ok","database":"connected"}`.
+5. Abre la URL principal e inicia sesión con tu cuenta administradora.
+6. Entra en **Equipos** y prueba **Agregar equipo**.
 
 ## Medidas implementadas
 
@@ -39,7 +44,8 @@ Si la base de datos ya contiene usuarios, no se crea otro administrador automát
 - Protección CSRF para cambios de datos y validación del origen de las peticiones.
 - Cabeceras de seguridad mediante Helmet y política CSP.
 - API de datos protegida por sesión; el navegador no recibe credenciales de la base de datos.
-- Alta/edición de equipos; la eliminación de equipos y el alta de ubicaciones requieren rol administrador.
+- Alta, edición y retiro lógico de equipos, restringidos a administradores.
+- La sesión valida en cada petición que la cuenta siga activa y conserve su versión de sesión.
 
 ## Límites pendientes antes de usar con datos sensibles
 
