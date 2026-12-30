@@ -82,6 +82,18 @@ app.use("/api", (req, res, next) => {
 });
 app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Demasiadas peticiones. Espera un momento e inténtalo de nuevo." } }));
 
+// Si alguien abre una URL de la API directamente en el navegador, mostrar una
+// página genérica en vez de presentar una respuesta técnica en pantalla.
+// Las llamadas de la aplicación (JSON/fetch) siguen recibiendo respuestas JSON.
+app.use("/api", (req, res, next) => {
+  const accept = req.get("accept") || "";
+  const browserNavigation = /text\/html/i.test(accept) && !/application\/json/i.test(accept);
+  if (!browserNavigation || req.path === "/health" || !["GET", "HEAD"].includes(req.method)) {
+    return next();
+  }
+  return res.status(404).sendFile(path.join(__dirname, "../../client/api-error.html"));
+});
+
 // La cookie solo conserva identificadores y el token CSRF; los datos del usuario
 // y el rol se consultan en la base de datos para no confiar en datos del cliente.
 async function requireAuth(req, res, next) {
