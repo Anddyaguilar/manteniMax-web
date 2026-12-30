@@ -188,7 +188,7 @@ app.get("/api/dashboard", requireAuth, async (_req, res) => {
 });
 
 const endpoints = {
-  equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.NumeroSerie AS numeroSerie, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
+  equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.e.Procesador AS procesador, e.RAM AS ram, e.Almacenamiento AS almacenamiento, e.SistemaOperativo AS sistemaOperativo, e.Tecnologia AS tecnologia, e.Conexion AS conexion, e.Resolucion AS resolucion, e.Color AS color, e.Capacidad AS capacidad, e.DireccionIP AS direccionIP, e.Observaciones AS observaciones, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
   mantenimientos: "SELECT MantenimientoID AS id, EquipoID AS equipo, Tipo AS tipo, Fecha AS fecha, Descripcion AS descripcion, Estado AS estado, Tecnico AS tecnico FROM mantenimientos ORDER BY Fecha DESC",
   insumos: "SELECT InsumoID AS id, Nombre AS nombre, Existencia AS existencia, StockMinimo AS minimo, Unidad AS unidad FROM insumos ORDER BY Nombre",
   repuestos: "SELECT RepuestoID AS id, Codigo AS codigo, Nombre AS nombre, ExistenciaBuena AS existencia, ExistenciaDanada AS danados, StockMinimo AS minimo FROM repuestos ORDER BY Nombre",
@@ -212,11 +212,11 @@ app.post("/api/equipos", requireAuth, csrfProtection, async (req, res) => {
   const tipo = cleanString(b.tipo, 100);
   const marca = cleanString(b.marca, 100);
   const modelo = cleanString(b.modelo, 100);
-  const numeroSerie = cleanString(b.numeroSerie, 150);
+  const procesador = cleanString(b.procesador, 180);\n  const ram = cleanString(b.ram, 80);\n  const almacenamiento = cleanString(b.almacenamiento, 120);\n  const sistemaOperativo = cleanString(b.sistemaOperativo, 120);\n  const tecnologia = cleanString(b.tecnologia, 100);\n  const conexion = cleanString(b.conexion, 120);\n  const resolucion = cleanString(b.resolucion, 120);\n  const color = b.color === "" || b.color === null || b.color === undefined ? null : (b.color === true || b.color === 1 || b.color === "1" ? 1 : 0);\n  const capacidad = cleanString(b.capacidad, 120);\n  const direccionIP = cleanString(b.direccionIP, 45);\n  const observaciones = cleanString(b.observaciones, 5000);
   const estado = cleanString(b.estado ?? "Activo", 40, { required: true });
   const fechaCompra = validDate(b.fechaCompra);
   const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
-  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || numeroSerie === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
+  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || procesador === undefined || ram === undefined || almacenamiento === undefined || sistemaOperativo === undefined || tecnologia === undefined || conexion === undefined || resolucion === undefined || capacidad === undefined || direccionIP === undefined || observaciones === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
   try {
     const [result] = await db.query(
       "INSERT INTO equipos (Codigo, Nombre, Tipo, Marca, Modelo, NumeroSerie, UbicacionID, Estado, FechaCompra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -245,7 +245,7 @@ app.put("/api/equipos/:id", requireAuth, csrfProtection, async (req, res) => {
   const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
   if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || numeroSerie === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
   try {
-    const [result] = await db.query("UPDATE equipos SET Codigo=?, Nombre=?, Tipo=?, Marca=?, Modelo=?, NumeroSerie=?, UbicacionID=?, Estado=?, FechaCompra=? WHERE EquipoID=?", [codigo, nombre, tipo, marca, modelo, numeroSerie, ubicacionId, estado, fechaCompra, id]);
+    const [result] = await db.query("UPDATE equipos SET Codigo=?, Nombre=?, Tipo=?, Marca=?, Modelo=?, Procesador=?, RAM=?, Almacenamiento=?, SistemaOperativo=?, Tecnologia=?, Conexion=?, Resolucion=?, Color=?, Capacidad=?, DireccionIP=?, Observaciones=?, UbicacionID=?, Estado=?, FechaCompra=? WHERE EquipoID=?", [codigo, nombre, tipo, marca, modelo, procesador, ram, almacenamiento, sistemaOperativo, tecnologia, conexion, resolucion, color, capacidad, direccionIP, observaciones, ubicacionId, estado, fechaCompra, id]);
     if (!result.affectedRows) return res.status(404).json({ error: "Equipo no encontrado." });
     res.json({ message: "Equipo actualizado correctamente." });
   } catch (err) {
@@ -372,6 +372,88 @@ app.delete("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async
   } catch {
     res.status(500).json({ error: "No se pudo eliminar el usuario." });
   }
+});
+
+
+function parseId(value) { const id = Number(value); return Number.isSafeInteger(id) && id > 0 ? id : null; }
+function nonNegativeNumber(value, integer = false) {
+  if (value === "" || value === null || value === undefined) return 0;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || (integer && !Number.isInteger(n))) return undefined;
+  return n;
+}
+
+app.post("/api/mantenimientos", requireAuth, csrfProtection, async (req, res) => {
+  const b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
+  const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado || "Pendiente", 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
+  if (!equipo || !tipo || !fecha || fecha === undefined || descripcion === undefined || !estado || tecnico === undefined) return validationError(res);
+  try {
+    const [r] = await db.query("INSERT INTO mantenimientos (EquipoID, Tipo, Fecha, Descripcion, Estado, Tecnico) VALUES (?, ?, ?, ?, ?, ?)", [equipo, tipo, fecha, descripcion, estado, tecnico]);
+    res.status(201).json({ id: r.insertId, message: "Mantenimiento registrado." });
+  } catch (e) { if (e.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "El equipo seleccionado no existe." }); res.status(500).json({ error: "No se pudo registrar el mantenimiento." }); }
+});
+app.put("/api/mantenimientos/:id", requireAuth, csrfProtection, async (req, res) => {
+  const id = parseId(req.params.id), b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
+  const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado, 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
+  if (!id || !equipo || !tipo || !fecha || fecha === undefined || descripcion === undefined || !estado || tecnico === undefined) return validationError(res);
+  try {
+    const [r] = await db.query("UPDATE mantenimientos SET EquipoID=?, Tipo=?, Fecha=?, Descripcion=?, Estado=?, Tecnico=? WHERE MantenimientoID=?", [equipo, tipo, fecha, descripcion, estado, tecnico, id]);
+    if (!r.affectedRows) return res.status(404).json({ error: "Mantenimiento no encontrado." });
+    res.json({ message: "Mantenimiento actualizado." });
+  } catch (e) { if (e.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "El equipo seleccionado no existe." }); res.status(500).json({ error: "No se pudo actualizar el mantenimiento." }); }
+});
+app.delete("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const id = parseId(req.params.id); if (!id) return res.status(400).json({ error: "ID inválido." });
+  try { const [r] = await db.query("DELETE FROM mantenimientos WHERE MantenimientoID=?", [id]); if (!r.affectedRows) return res.status(404).json({ error: "Mantenimiento no encontrado." }); res.status(204).end(); }
+  catch { res.status(409).json({ error: "No se puede eliminar: tiene consumos de insumos asociados." }); }
+});
+
+app.post("/api/insumos", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const b=req.body||{}, nombre=cleanString(b.nombre,180,{required:true}), unidad=cleanString(b.unidad,40), existencia=nonNegativeNumber(b.existencia), minimo=nonNegativeNumber(b.minimo);
+  if (!nombre || nombre===undefined || unidad===undefined || existencia===undefined || minimo===undefined) return validationError(res);
+  try { const [r]=await db.query("INSERT INTO insumos (Nombre, Unidad, Existencia, StockMinimo) VALUES (?,?,?,?)",[nombre,unidad,existencia,minimo]); res.status(201).json({id:r.insertId,message:"Insumo registrado."}); }
+  catch { res.status(500).json({error:"No se pudo registrar el insumo."}); }
+});
+app.put("/api/insumos/:id", requireAuth, requireAdmin, csrfProtection, async (req,res)=>{
+  const id=parseId(req.params.id),b=req.body||{},nombre=cleanString(b.nombre,180,{required:true}),unidad=cleanString(b.unidad,40),existencia=nonNegativeNumber(b.existencia),minimo=nonNegativeNumber(b.minimo);
+  if(!id||!nombre||nombre===undefined||unidad===undefined||existencia===undefined||minimo===undefined)return validationError(res);
+  try{const [r]=await db.query("UPDATE insumos SET Nombre=?,Unidad=?,Existencia=?,StockMinimo=? WHERE InsumoID=?",[nombre,unidad,existencia,minimo,id]);if(!r.affectedRows)return res.status(404).json({error:"Insumo no encontrado."});res.json({message:"Insumo actualizado."});}
+  catch{res.status(500).json({error:"No se pudo actualizar el insumo."});}
+});
+app.delete("/api/insumos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
+  const id=parseId(req.params.id);if(!id)return res.status(400).json({error:"ID inválido."});
+  try{const [r]=await db.query("DELETE FROM insumos WHERE InsumoID=?",[id]);if(!r.affectedRows)return res.status(404).json({error:"Insumo no encontrado."});res.status(204).end();}
+  catch{res.status(409).json({error:"No se puede eliminar: el insumo tiene consumos registrados."});}
+});
+
+app.post("/api/repuestos", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
+  const b=req.body||{},codigo=cleanString(b.codigo,80),nombre=cleanString(b.nombre,180,{required:true}),existencia=nonNegativeNumber(b.existencia,true),danados=nonNegativeNumber(b.danados,true),minimo=nonNegativeNumber(b.minimo,true);
+  if(codigo===undefined||!nombre||nombre===undefined||existencia===undefined||danados===undefined||minimo===undefined)return validationError(res);
+  try{const [r]=await db.query("INSERT INTO repuestos (Codigo,Nombre,ExistenciaBuena,ExistenciaDanada,StockMinimo) VALUES (?,?,?,?,?)",[codigo,nombre,existencia,danados,minimo]);res.status(201).json({id:r.insertId,message:"Repuesto registrado."});}
+  catch{res.status(500).json({error:"No se pudo registrar el repuesto."});}
+});
+app.put("/api/repuestos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
+  const id=parseId(req.params.id),b=req.body||{},codigo=cleanString(b.codigo,80),nombre=cleanString(b.nombre,180,{required:true}),existencia=nonNegativeNumber(b.existencia,true),danados=nonNegativeNumber(b.danados,true),minimo=nonNegativeNumber(b.minimo,true);
+  if(!id||codigo===undefined||!nombre||nombre===undefined||existencia===undefined||danados===undefined||minimo===undefined)return validationError(res);
+  try{const [r]=await db.query("UPDATE repuestos SET Codigo=?,Nombre=?,ExistenciaBuena=?,ExistenciaDanada=?,StockMinimo=? WHERE RepuestoID=?",[codigo,nombre,existencia,danados,minimo,id]);if(!r.affectedRows)return res.status(404).json({error:"Repuesto no encontrado."});res.json({message:"Repuesto actualizado."});}
+  catch{res.status(500).json({error:"No se pudo actualizar el repuesto."});}
+});
+app.delete("/api/repuestos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
+  const id=parseId(req.params.id);if(!id)return res.status(400).json({error:"ID inválido."});
+  try{const [r]=await db.query("DELETE FROM repuestos WHERE RepuestoID=?",[id]);if(!r.affectedRows)return res.status(404).json({error:"Repuesto no encontrado."});res.status(204).end();}
+  catch{res.status(409).json({error:"No se puede eliminar: tiene movimientos registrados."});}
+});
+
+app.put("/api/ubicaciones/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
+  const id=parseId(req.params.id),nombre=cleanString(req.body?.nombre,150,{required:true}),descripcion=cleanString(req.body?.descripcion,500);
+  if(!id||!nombre||nombre===undefined||descripcion===undefined)return validationError(res);
+  try{const [r]=await db.query("UPDATE ubicaciones SET Nombre=?,Descripcion=? WHERE UbicacionID=?",[nombre,descripcion,id]);if(!r.affectedRows)return res.status(404).json({error:"Ubicación no encontrada."});res.json({message:"Ubicación actualizada."});}
+  catch{res.status(500).json({error:"No se pudo actualizar la ubicación."});}
+});
+app.delete("/api/ubicaciones/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
+  const id=parseId(req.params.id);if(!id)return res.status(400).json({error:"ID inválido."});
+  try{const [r]=await db.query("DELETE FROM ubicaciones WHERE UbicacionID=?",[id]);if(!r.affectedRows)return res.status(404).json({error:"Ubicación no encontrada."});res.status(204).end();}
+  catch{res.status(409).json({error:"No se pudo eliminar la ubicación."});}
 });
 
 app.use("/api", (_req, res) => res.status(404).json({ error: "Endpoint no encontrado." }));
