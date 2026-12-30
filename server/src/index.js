@@ -74,20 +74,27 @@ app.use("/api", (req, res, next) => {
 });
 app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Demasiadas peticiones. Espera un momento e inténtalo de nuevo." } }));
 
+// La cookie solo conserva identificadores y el token CSRF; los datos del usuario
+// y el rol se consultan en la base de datos para no confiar en datos del cliente.
 async function requireAuth(req, res, next) {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: "Debes iniciar sesión." });
   try {
-    const [rows] = await db.query("SELECT Rol, Activo, SesionVersion FROM usuarios WHERE UsuarioID = ? LIMIT 1", [req.session.userId]);
+    const [rows] = await db.query(
+      "SELECT UsuarioID, Nombre, Email, Rol, Activo, SesionVersion FROM usuarios WHERE UsuarioID = ? LIMIT 1",
+      [req.session.userId]
+    );
     const user = rows[0];
     if (!user || Number(user.Activo) !== 1 || Number(user.SesionVersion) !== Number(req.session.version)) {
       req.session = null;
       res.clearCookie("mantenimax_session", { path: "/" });
       return res.status(401).json({ error: "Sesión revocada o no válida. Inicia sesión de nuevo." });
     }
-    req.session.role = normalizeRole(user.Rol);
+    req.user = user;
     next();
   } catch (error) {
-    if (error.code === "ER_BAD_FIELD_ERROR") return res.status(503).json({ error: "Falta aplicar la migración de seguridad de sesiones en la base de datos." });
+    if (error.code === "ER_BAD_FIELD_ERROR") {
+      return res.status(503).json({ error: "Falta aplicar la migración de seguridad de sesiones en la base de datos." });
+    }
     next(error);
   }
 }
@@ -96,7 +103,7 @@ function normalizeRole(value) {
   return ["admin", "administrador", "administrator"].includes(role) ? "admin" : "user";
 }
 function requireAdmin(req, res, next) {
-  if (normalizeRole(req.session?.role) !== "admin") {
+  if (normalizeRole(req.user?.Rol) !== "admin") {
     return res.status(403).json({ error: "Esta operación requiere permisos de administrador." });
   }
   next();
@@ -144,12 +151,13 @@ async function initialize() {
   }
 }
 
+// Endpoint de salud para el proveedor de alojamiento; no revela detalles internos.
 app.get("/api/health", async (_req, res) => {
   try {
     await db.query("SELECT 1");
-    res.json({ status: "ok", database: "connected" });
+    res.json({ status: "ok" });
   } catch {
-    res.status(503).json({ status: "error", database: "unavailable" });
+    res.status(503).json({ status: "error" });
   }
 });
 
@@ -171,9 +179,6 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
     req.session = {
       userId: user.id,
       version: Number(user.version),
-      email: user.email,
-      nombre: user.nombre,
-      role: normalizeRole(user.rol),
       csrfToken: randomBytes(32).toString("hex")
     };
     res.json({ user: { id: user.id, email: user.email, nombre: user.nombre, rol: normalizeRole(user.rol) }, csrfToken: req.session.csrfToken });
@@ -183,7 +188,15 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
 });
 
 app.get("/api/auth/me", requireAuth, (req, res) => {
-  res.json({ user: { id: req.session.userId, email: req.session.email, nombre: req.session.nombre, rol: normalizeRole(req.session.role) }, csrfToken: req.session.csrfToken });
+  res.json({
+    user: {
+      id: req.user.UsuarioID,
+      email: req.user.Email,
+      nombre: req.user.Nombre,
+      rol: normalizeRole(req.user.Rol)
+    },
+    csrfToken: req.session.csrfToken
+  });
 });
 app.post("/api/auth/logout", requireAuth, csrfProtection, async (req, res) => {
   try { await db.query("UPDATE usuarios SET SesionVersion = SesionVersion + 1 WHERE UsuarioID = ?", [req.session.userId]); } catch { return res.status(500).json({ error: "No se pudo invalidar la sesión." }); }
