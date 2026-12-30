@@ -61,7 +61,7 @@ function renderRows(rows, defs, module = active) {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
   if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && isAdmin()) { const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th); }
-  if (module === "usuarios" && currentUser?.rol === "admin") {
+  if (module === "usuarios" && isAdmin()) {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
   head.append(trh);
@@ -83,13 +83,13 @@ function renderRows(rows, defs, module = active) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
       edit.addEventListener("click", () => openEquipmentEdit(row.id)); wrap.append(edit);
-      if (currentUser?.rol === "admin") {
+      if (isAdmin()) {
         const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
         del.addEventListener("click", () => deleteEquipment(row.id)); wrap.append(del);
       }
       td.append(wrap); tr.append(td);
     }
-    if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && currentUser?.rol === "admin") {
+    if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && isAdmin()) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
       edit.addEventListener("click", () => openRecordEdit(row.id)); wrap.append(edit);
@@ -97,7 +97,7 @@ function renderRows(rows, defs, module = active) {
       del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del);
       td.append(wrap); tr.append(td);
     }
-    if (module === "usuarios" && currentUser?.rol === "admin") {
+    if (module === "usuarios" && isAdmin()) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
       edit.addEventListener("click", () => openUserEdit(row.id)); wrap.append(edit);
@@ -336,7 +336,7 @@ $("logout").addEventListener("click", async () => {
 document.querySelectorAll(".nav").forEach(btn => btn.addEventListener("click", async () => {
   active = btn.dataset.view;
   $("metrics").hidden = active !== "dashboard";
-  if (active === "usuarios" && currentUser?.rol !== "admin") { active = "dashboard"; $("notice").textContent = "No tienes permiso para gestionar usuarios."; }
+  if (active === "usuarios" && !isAdmin()) { active = "dashboard"; $("notice").textContent = "No tienes permiso para gestionar usuarios."; }
   document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === active));
   $("page-title").textContent = titles[active]; $("table-title").textContent = active === "dashboard" ? "Actividad del sistema" : titles[active];
   $("equipment-form").hidden = true; $("user-form").hidden = true; $("record-form").hidden = true;
