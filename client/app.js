@@ -119,6 +119,7 @@ async function load() {
   $("add-equipment").hidden = active !== "equipos";
   $("add-user").hidden = active !== "usuarios" || currentUser?.rol !== "admin";
   $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
+  $("metrics").hidden = active !== "dashboard";
   $("enable-notifications").hidden = active !== "mantenimientos";
   $("export-report").hidden = active !== "reportes";
   try {
@@ -158,7 +159,7 @@ async function load() {
   }
 }
 async function startSession() {
-  try { const result = await request("/api/auth/me"); csrfToken = result.csrfToken; showApp(result.user); await load(); if ("Notification" in window && Notification.permission === "granted") sendMaintenanceNotifications(false); }
+  try { const result = await request("/api/auth/me"); csrfToken = result.csrfToken; showApp(result.user); await load(); }
   catch { showLogin(); }
 }
 function hideEquipmentForm() { $("equipment-form").reset(); updateEquipmentFields(); $("equipment-form").hidden = true; $("equipment-error").textContent = ""; editingEquipmentId = null; $("equipment-form-title").textContent = "Registrar equipo"; }
@@ -322,7 +323,7 @@ $("login-form").addEventListener("submit", async event => {
   const email = $("login-email").value.trim(), password = $("login-password").value;
   try {
     const result = await request("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-    csrfToken = result.csrfToken; showApp(result.user); $("login-form").reset(); active = "dashboard";
+    csrfToken = result.csrfToken; showApp(result.user); $("login-form").reset(); active = "dashboard"; $("metrics").hidden = false;
     document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === active));
     $("page-title").textContent = titles[active]; $("table-title").textContent = "Actividad del sistema"; await load();
   } catch (error) { $("login-error").textContent = error.message; }
@@ -333,6 +334,7 @@ $("logout").addEventListener("click", async () => {
 });
 document.querySelectorAll(".nav").forEach(btn => btn.addEventListener("click", async () => {
   active = btn.dataset.view;
+  $("metrics").hidden = active !== "dashboard";
   if (active === "usuarios" && currentUser?.rol !== "admin") { active = "dashboard"; $("notice").textContent = "No tienes permiso para gestionar usuarios."; }
   document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === active));
   $("page-title").textContent = titles[active]; $("table-title").textContent = active === "dashboard" ? "Actividad del sistema" : titles[active];
