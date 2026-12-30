@@ -1,7 +1,7 @@
 const titles = { dashboard: "Resumen general", equipos: "Equipos", mantenimientos: "Mantenimientos", insumos: "Insumos", repuestos: "Repuestos", ubicaciones: "Ubicaciones", reportes: "Reportes", usuarios: "Usuarios" };
 const columns = {
   equipos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["tipo","Tipo"],["marca","Marca"],["modelo","Modelo"],["procesador","Procesador"],["ram","RAM"],["almacenamiento","Almacenamiento"],["sistemaOperativo","Sistema operativo"],["tecnologia","Tecnología"],["conexion","Conexión"],["ubicacion","Ubicación"],["estado","Estado"]],
-  mantenimientos: [["id","ID"],["equipo","Equipo"],["tipo","Tipo"],["fecha","Fecha"],["estado","Estado"],["tecnico","Técnico"]],
+  mantenimientos: [["id","ID"],["equipoNombre","Equipo"],["tipo","Tipo"],["fecha","Fecha"],["estado","Estado"],["tecnico","Técnico"]],
   insumos: [["id","ID"],["nombre","Nombre"],["existencia","Existencia"],["minimo","Mínimo"],["unidad","Unidad"]],
   repuestos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["existencia","Existencia buena"],["danados","Existencia dañada"],["minimo","Stock mínimo"]],
   ubicaciones: [["id","ID"],["nombre","Nombre"],["descripcion","Descripción"]],
