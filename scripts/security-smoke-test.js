@@ -46,12 +46,17 @@ async function main() {
     assert.equal(response.status, 401, "La ruta debe rechazar usuarios no autenticados");
   });
   await run("Escritura protegida contra acceso anónimo", async () => {
-    const response = await request("/api/equipos", { method: "POST", body: JSON.stringify({ nombre: "SECURITY-TEST-NO-GUARDAR" }) });
+    const response = await request("/api/equipos", { method: "POST", headers: { Origin: baseUrl }, body: JSON.stringify({ nombre: "SECURITY-TEST-NO-GUARDAR" }) });
     assert.equal(response.status, 401, "La ruta debe rechazar usuarios no autenticados");
+  });
+  await run("Rechazo de solicitudes de escritura sin Origin", async () => {
+    const response = await request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "test@example.com", password: "not-a-real-password" }) });
+    assert.equal(response.status, 403, "Debe rechazar escrituras sin Origin");
   });
   await run("Intento básico de SQL injection en login", async () => {
     const response = await request("/api/auth/login", {
       method: "POST",
+      headers: { Origin: baseUrl },
       body: JSON.stringify({ email: "' OR '1'='1' --", password: "not-a-real-password" })
     });
     assert.ok([400, 401].includes(response.status), "Respuesta inesperada al payload SQLi: HTTP " + response.status);
