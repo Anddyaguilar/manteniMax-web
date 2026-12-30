@@ -55,14 +55,22 @@ const loginLimiter = rateLimit({
 
 function sameOrigin(req, res, next) {
   const origin = req.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).host !== req.get("host")) {
-        return res.status(403).json({ error: "Origen de petición no permitido." });
-      }
-    } catch {
-      return res.status(403).json({ error: "Origen de petición no válido." });
+  const changesState = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+
+  // Los navegadores envían Origin en solicitudes que cambian datos.
+  // Rechazarlo ausente evita excepciones peligrosas en los endpoints de escritura.
+  if (changesState && !origin) {
+    return res.status(403).json({ error: "La solicitud debe incluir un origen válido." });
+  }
+  if (!origin) return next();
+
+  try {
+    const parsedOrigin = new URL(origin);
+    if (parsedOrigin.host !== req.get("host") || (production && parsedOrigin.protocol !== "https:")) {
+      return res.status(403).json({ error: "Origen de petición no permitido." });
     }
+  } catch {
+    return res.status(403).json({ error: "Origen de petición no válido." });
   }
   next();
 }
