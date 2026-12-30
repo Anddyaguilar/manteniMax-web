@@ -14,6 +14,7 @@ let csrfToken = "";
 let currentUser = null;
 let equipmentCache = [];
 let usersCache = [];
+let reportRowsCache = [];
 let editingEquipmentId = null;
 let editingUserId = null;
 const $ = id => document.getElementById(id);
@@ -121,6 +122,7 @@ async function load() {
   $("add-user").hidden = active !== "usuarios" || currentUser?.rol !== "admin";
   $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
   $("enable-notifications").hidden = !["dashboard","mantenimientos","reportes"].includes(active);
+  $("export-report").hidden = active !== "reportes";
   try {
     if (active === "usuarios") {
       usersCache = await request("/api/usuarios");
@@ -143,6 +145,7 @@ async function load() {
           indicador: "Ciclo · " + (item.codigo ? item.codigo + " · " : "") + item.equipo,
           valor: item.proximoMantenimiento ? "Último: " + (item.ultimoMantenimiento || "sin dato") + " · Próximo: " + item.proximoMantenimiento : "Sin mantenimiento completado registrado"
         }))];
+        reportRowsCache = rows;
         renderRows(rows, columns.reportes);
       } else {
         const result = await request("/api/" + active);
@@ -264,6 +267,21 @@ async function sendMaintenanceNotifications(manual = true) {
   } catch(error) { if(manual)$("notice").textContent = error.message; }
 }
 $("enable-notifications").addEventListener("click", () => sendMaintenanceNotifications(true));
+function exportReportCsv() {
+  if (!reportRowsCache.length) { $("notice").textContent = "No hay datos para exportar. Actualiza el reporte primero."; return; }
+  const escapeCell = value => {
+    let text = value === null || value === undefined ? "" : String(value);
+    if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = ["Indicador,Valor", ...reportRowsCache.map(row => [row.indicador,row.valor].map(escapeCell).join(","))].join("\\r\\n");
+  const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], {type:"text/csv;charset=utf-8;"}));
+  const link = document.createElement("a"); link.href = url; link.download = "reporte-mantenimax-" + new Date().toISOString().slice(0,10) + ".csv";
+  document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  $("notice").textContent = "Reporte CSV descargado.";
+}
+$("export-report").addEventListener("click", exportReportCsv);
+
 $("add-record").addEventListener("click",openRecordCreate);
 $("cancel-record").addEventListener("click",hideRecordForm);
 $("record-form").addEventListener("submit",async event=>{
