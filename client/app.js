@@ -1,6 +1,6 @@
 const titles = { dashboard: "Resumen general", equipos: "Equipos", mantenimientos: "Mantenimientos", insumos: "Insumos", repuestos: "Repuestos", ubicaciones: "Ubicaciones", reportes: "Reportes", usuarios: "Usuarios" };
 const columns = {
-  equipos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["tipo","Tipo"],["marca","Marca"],["modelo","Modelo"],["ubicacion","Ubicación"],["estado","Estado"]],
+  equipos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["tipo","Tipo"],["marca","Marca"],["modelo","Modelo"],["procesador","Procesador"],["ram","RAM"],["almacenamiento","Almacenamiento"],["sistemaOperativo","Sistema operativo"],["tecnologia","Tecnología"],["conexion","Conexión"],["ubicacion","Ubicación"],["estado","Estado"]],
   mantenimientos: [["id","ID"],["equipo","Equipo"],["tipo","Tipo"],["fecha","Fecha"],["estado","Estado"],["tecnico","Técnico"]],
   insumos: [["id","ID"],["nombre","Nombre"],["existencia","Existencia"],["minimo","Mínimo"],["unidad","Unidad"]],
   repuestos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["existencia","Existencia buena"],["danados","Existencia dañada"],["minimo","Stock mínimo"]],
@@ -64,7 +64,7 @@ function renderRows(rows, defs, module = active) {
   head.append(trh);
   if (!rows.length) {
     const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = defs.length + (module === "equipos" || module === "usuarios" ? 1 : 0);
+    td.colSpan = defs.length + (module === "equipos" || module === "usuarios" || ["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) ? 1 : 0);
     td.className = "empty"; td.textContent = "No hay registros para mostrar todavía."; tr.append(td); body.append(tr); return;
   }
   for (const row of rows) {
@@ -85,6 +85,13 @@ function renderRows(rows, defs, module = active) {
         del.addEventListener("click", () => deleteEquipment(row.id)); wrap.append(del);
       }
       td.append(wrap); tr.append(td);
+    }
+    if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && currentUser?.rol === "admin") {
+      const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
+      edit.addEventListener("click", () => openRecordEdit(row.id)); wrap.append(edit);
+      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
+      del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del); td.append(wrap); tr.append(td);
     }
     if (module === "usuarios" && currentUser?.rol === "admin") {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
@@ -108,6 +115,7 @@ async function load() {
   $("notice").textContent = "Cargando datos…";
   $("add-equipment").hidden = active !== "equipos";
   $("add-user").hidden = active !== "usuarios" || currentUser?.rol !== "admin";
+  $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
   try {
     if (active === "usuarios") {
       usersCache = await request("/api/usuarios");
@@ -145,7 +153,7 @@ async function startSession() {
   try { const result = await request("/api/auth/me"); csrfToken = result.csrfToken; showApp(result.user); await load(); }
   catch { showLogin(); }
 }
-function hideEquipmentForm() { $("equipment-form").reset(); $("equipment-form").hidden = true; $("equipment-error").textContent = ""; editingEquipmentId = null; $("equipment-form-title").textContent = "Registrar equipo"; }
+function hideEquipmentForm() { $("equipment-form").reset(); updateEquipmentFields(); $("equipment-form").hidden = true; $("equipment-error").textContent = ""; editingEquipmentId = null; $("equipment-form-title").textContent = "Registrar equipo"; }
 async function openEquipmentEdit(id) {
   const row = equipmentCache.find(item => Number(item.id) === Number(id));
   if (!row) return;
@@ -153,18 +161,92 @@ async function openEquipmentEdit(id) {
   const form = $("equipment-form");
   form.elements.codigo.value = row.codigo || ""; form.elements.nombre.value = row.nombre || "";
   form.elements.tipo.value = row.tipo || ""; form.elements.marca.value = row.marca || "";
-  form.elements.modelo.value = row.modelo || ""; form.elements.numeroSerie.value = row.numeroSerie || "";
+  form.elements.modelo.value = row.modelo || ""; form.elements.procesador.value = row.procesador || ""; form.elements.ram.value = row.ram || "";
+  form.elements.almacenamiento.value = row.almacenamiento || ""; form.elements.sistemaOperativo.value = row.sistemaOperativo || "";
+  form.elements.tecnologia.value = row.tecnologia || ""; form.elements.conexion.value = row.conexion || ""; form.elements.resolucion.value = row.resolucion || "";
+  form.elements.color.value = row.color === null || row.color === undefined ? "" : String(Number(row.color)); form.elements.capacidad.value = row.capacidad || "";
+  form.elements.direccionIP.value = row.direccionIP || ""; form.elements.observaciones.value = row.observaciones || "";
   form.elements.estado.value = row.estado || "Activo"; form.elements.fechaCompra.value = row.fechaCompra ? String(row.fechaCompra).slice(0,10) : "";
   try { await loadLocations(); form.elements.ubicacionId.value = row.ubicacionId ? String(row.ubicacionId) : ""; }
   catch (error) { $("equipment-error").textContent = error.message; }
   $("equipment-form-title").textContent = "Editar equipo #" + id; $("equipment-error").textContent = "";
-  form.hidden = false; form.elements.nombre.focus(); form.scrollIntoView({ behavior: "smooth", block: "start" });
+  form.hidden = false; updateEquipmentFields(); form.elements.nombre.focus(); form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 async function deleteEquipment(id) {
   if (!confirm("¿Eliminar el equipo #" + id + "? Esta acción no se puede deshacer.")) return;
   try { await request("/api/equipos/" + id, { method: "DELETE" }); $("notice").textContent = "Equipo eliminado."; await load(); }
   catch (error) { $("notice").textContent = error.message; }
 }
+
+const recordConfigs = {
+  mantenimientos: { title:"Mantenimiento", fields:[
+    {name:"equipo",label:"Equipo *",type:"select",required:true},{name:"tipo",label:"Tipo *",type:"select",required:true,options:["Preventivo","Correctivo","Predictivo","Instalación","Inspección"]},
+    {name:"fecha",label:"Fecha *",type:"date",required:true},{name:"estado",label:"Estado *",type:"select",required:true,options:["Pendiente","En proceso","Completado","Cancelado"]},
+    {name:"tecnico",label:"Técnico responsable",type:"text"},{name:"descripcion",label:"Descripción / trabajo realizado",type:"textarea"}
+  ]},
+  insumos: { title:"Insumo", fields:[{name:"nombre",label:"Nombre *",type:"text",required:true},{name:"unidad",label:"Unidad",type:"text",placeholder:"unidad, litro, caja..."},{name:"existencia",label:"Existencia *",type:"number",min:"0",step:"0.01",required:true},{name:"minimo",label:"Stock mínimo *",type:"number",min:"0",step:"0.01",required:true}]},
+  repuestos: { title:"Repuesto", fields:[{name:"codigo",label:"Código",type:"text"},{name:"nombre",label:"Nombre *",type:"text",required:true},{name:"existencia",label:"Existencia buena *",type:"number",min:"0",step:"1",required:true},{name:"danados",label:"Existencia dañada *",type:"number",min:"0",step:"1",required:true},{name:"minimo",label:"Stock mínimo *",type:"number",min:"0",step:"1",required:true}]},
+  ubicaciones: { title:"Ubicación", fields:[{name:"nombre",label:"Nombre *",type:"text",required:true},{name:"descripcion",label:"Descripción",type:"textarea"}]}
+};
+let editingRecordId = null;
+function updateEquipmentFields() {
+  const type = String($("equipment-type")?.value || "").toLowerCase();
+  document.querySelectorAll(".pc-field").forEach(el => { el.hidden = !["pc","laptop","computadora"].some(v => type.includes(v)); });
+  document.querySelectorAll(".printer-field").forEach(el => { el.hidden = !["impresora","escaner","escáner"].some(v => type.includes(v)); });
+  document.querySelectorAll(".other-field").forEach(el => { el.hidden = ["pc","laptop","computadora","impresora","escaner","escáner"].some(v => type.includes(v)); });
+}
+$("equipment-type").addEventListener("change", updateEquipmentFields);
+function hideRecordForm() { $("record-form").reset(); $("record-form").hidden = true; $("record-error").textContent = ""; editingRecordId = null; }
+async function openRecordCreate() {
+  hideRecordForm(); $("equipment-form").hidden = true; $("user-form").hidden = true;
+  const config = recordConfigs[active]; if (!config) return;
+  $("record-form-title").textContent = "Registrar " + config.title.toLowerCase();
+  await buildRecordFields(config, {});
+  $("record-form").hidden = false; $("record-form").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function openRecordEdit(id) {
+  const rows = await request("/api/" + active);
+  const row = rows.find(item => Number(item.id) === Number(id)); if (!row) return;
+  editingRecordId = Number(id); $("equipment-form").hidden = true; $("user-form").hidden = true;
+  const config = recordConfigs[active]; $("record-form-title").textContent = "Editar " + config.title.toLowerCase() + " #" + id;
+  await buildRecordFields(config, row);
+  $("record-form").hidden = false; $("record-form").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function buildRecordFields(config, row) {
+  const holder = $("record-fields"); holder.replaceChildren();
+  const equipmentOptions = active === "mantenimientos" ? await request("/api/equipos") : [];
+  for (const field of config.fields) {
+    const label = document.createElement("label"); label.textContent = field.label;
+    let input;
+    if (field.type === "select") {
+      input = document.createElement("select");
+      const opts = field.name === "equipo" ? equipmentOptions.map(e => ({value:e.id,label:(e.codigo ? e.codigo + " · " : "") + e.nombre})) : field.options.map(v => ({value:v,label:v}));
+      if (!field.required) opts.unshift({value:"",label:"Seleccionar"});
+      for (const data of opts) { const option=document.createElement("option"); option.value=String(data.value); option.textContent=data.label; input.append(option); }
+    } else if (field.type === "textarea") { input=document.createElement("textarea"); input.rows=3; input.maxLength=5000; }
+    else { input=document.createElement("input"); input.type=field.type; if(field.min!==undefined)input.min=field.min;if(field.step!==undefined)input.step=field.step; }
+    input.name=field.name; if(field.required)input.required=true; if(field.placeholder)input.placeholder=field.placeholder;
+    const value=row[field.name] ?? (field.name==="estado" ? "Pendiente" : "");
+    input.value=value===null?"":(field.type==="date"?String(value).slice(0,10):String(value));
+    label.append(input); holder.append(label);
+  }
+}
+async function deleteRecord(id) {
+  const config=recordConfigs[active]; if(!confirm("¿Eliminar este registro de " + config.title.toLowerCase() + " #" + id + "? Esta acción no se puede deshacer."))return;
+  try { await request("/api/"+active+"/"+id,{method:"DELETE"}); $("notice").textContent="Registro eliminado."; await load(); }
+  catch(error){$("notice").textContent=error.message;}
+}
+$("add-record").addEventListener("click",openRecordCreate);
+$("cancel-record").addEventListener("click",hideRecordForm);
+$("record-form").addEventListener("submit",async event=>{
+  event.preventDefault();$("record-error").textContent="";
+  const data=Object.fromEntries(new FormData(event.currentTarget).entries());
+  for(const key of ["nombre","unidad","codigo","tecnico","descripcion","tipo","estado"]) if(typeof data[key]==="string")data[key]=data[key].trim();
+  if(data.equipo)data.equipo=Number(data.equipo);
+  for(const key of ["existencia","danados","minimo"])if(data[key]!==undefined)data[key]=Number(data[key]);
+  try{const id=editingRecordId;await request(id?"/api/"+active+"/"+id:"/api/"+active,{method:id?"PUT":"POST",body:JSON.stringify(data)});hideRecordForm();$("notice").textContent="Registro guardado correctamente.";await load();}
+  catch(error){$("record-error").textContent=error.message;}
+});
 function hideUserForm() { $("user-form").reset(); $("user-form").hidden = true; $("user-error").textContent = ""; editingUserId = null; $("user-form-title").textContent = "Registrar usuario"; $("user-password-help").textContent = "La contraseña debe tener entre 12 y 128 caracteres."; $("user-form").elements.password.required = true; }
 function openUserCreate() {
   hideUserForm(); $("equipment-form").hidden = true;
@@ -224,7 +306,7 @@ $("equipment-form").addEventListener("submit", async event => {
   event.preventDefault(); $("equipment-error").textContent = "";
   const form = new FormData(event.currentTarget), data = Object.fromEntries(form.entries());
   data.ubicacionId = data.ubicacionId || null;
-  for (const key of ["codigo","nombre","tipo","marca","modelo","numeroSerie","estado"]) data[key] = String(data[key] || "").trim();
+  for (const key of ["codigo","nombre","tipo","marca","modelo","procesador","ram","almacenamiento","sistemaOperativo","tecnologia","conexion","resolucion","capacidad","direccionIP","observaciones","estado"]) data[key] = String(data[key] || "").trim();
   try {
     const editing = editingEquipmentId;
     await request(editing ? "/api/equipos/" + editing : "/api/equipos", { method: editing ? "PUT" : "POST", body: JSON.stringify(data) });
