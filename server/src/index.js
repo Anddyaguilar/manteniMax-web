@@ -189,7 +189,7 @@ app.get("/api/dashboard", requireAuth, async (_req, res) => {
 
 const endpoints = {
   equipos: "SELECT e.EquipoID AS id, e.Codigo AS codigo, e.Nombre AS nombre, e.Tipo AS tipo, e.Marca AS marca, e.Modelo AS modelo, e.Procesador AS procesador, e.RAM AS ram, e.Almacenamiento AS almacenamiento, e.SistemaOperativo AS sistemaOperativo, e.Tecnologia AS tecnologia, e.Conexion AS conexion, e.Resolucion AS resolucion, e.Color AS color, e.Capacidad AS capacidad, e.DireccionIP AS direccionIP, e.Observaciones AS observaciones, e.Estado AS estado, e.FechaCompra AS fechaCompra, e.UbicacionID AS ubicacionId, u.Nombre AS ubicacion FROM equipos e LEFT JOIN ubicaciones u ON u.UbicacionID = e.UbicacionID ORDER BY e.EquipoID DESC",
-  mantenimientos: "SELECT MantenimientoID AS id, EquipoID AS equipo, Tipo AS tipo, Fecha AS fecha, Descripcion AS descripcion, Estado AS estado, Tecnico AS tecnico FROM mantenimientos ORDER BY Fecha DESC",
+  mantenimientos: "SELECT m.MantenimientoID AS id, m.EquipoID AS equipo, e.Nombre AS equipoNombre, m.Tipo AS tipo, m.Fecha AS fecha, m.Descripcion AS descripcion, m.Estado AS estado, m.Tecnico AS tecnico FROM mantenimientos m JOIN equipos e ON e.EquipoID = m.EquipoID ORDER BY m.Fecha DESC",
   insumos: "SELECT InsumoID AS id, Nombre AS nombre, Existencia AS existencia, StockMinimo AS minimo, Unidad AS unidad FROM insumos ORDER BY Nombre",
   repuestos: "SELECT RepuestoID AS id, Codigo AS codigo, Nombre AS nombre, ExistenciaBuena AS existencia, ExistenciaDanada AS danados, StockMinimo AS minimo FROM repuestos ORDER BY Nombre",
   ubicaciones: "SELECT UbicacionID AS id, Nombre AS nombre, Descripcion AS descripcion FROM ubicaciones ORDER BY Nombre"
