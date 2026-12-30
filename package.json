@@ -5,7 +5,8 @@
   "description": "Sistema web de control de equipos y mantenimiento",
   "main": "server/src/index.js",
   "scripts": {
-    "start": "node server/src/index.js"
+    "start": "node server/src/index.js",
+    "security:smoke": "node scripts/security-smoke-test.js"
   },
   "engines": {
     "node": ">=20"
