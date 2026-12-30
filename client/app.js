@@ -280,9 +280,15 @@ const recordConfigs = {
 let editingRecordId = null;
 function updateEquipmentFields() {
   const type = String($("equipment-type")?.value || "").toLowerCase();
-  document.querySelectorAll(".pc-field").forEach(el => { el.hidden = !["pc","laptop","computadora"].some(v => type.includes(v)); });
-  document.querySelectorAll(".printer-field").forEach(el => { el.hidden = !["impresora","escaner","escáner"].some(v => type.includes(v)); });
-  document.querySelectorAll(".other-field").forEach(el => { el.hidden = ["pc","laptop","computadora","impresora","escaner","escáner"].some(v => type.includes(v)); });
+  const groups = [
+    {selector:".pc-field", show:["pc","laptop","computadora"].some(v => type.includes(v))},
+    {selector:".printer-field", show:["impresora","escaner","escáner"].some(v => type.includes(v))},
+    {selector:".other-field", show:!["pc","laptop","computadora","impresora","escaner","escáner"].some(v => type.includes(v))}
+  ];
+  groups.forEach(({selector,show}) => document.querySelectorAll(selector).forEach(el => {
+    el.hidden = !show;
+    if (!show) el.querySelectorAll("input,select,textarea").forEach(input => { input.value = ""; });
+  }));
 }
 $("equipment-type").addEventListener("change", updateEquipmentFields);
 function hideRecordForm() { $("record-form").reset(); $("record-form").hidden = true; $("record-error").textContent = ""; editingRecordId = null; }
