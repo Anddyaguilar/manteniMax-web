@@ -92,10 +92,8 @@ function renderRows(rows, defs, module = active) {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "button secondary small"; edit.textContent = "Editar";
       edit.addEventListener("click", () => openRecordEdit(row.id)); wrap.append(edit);
-      if (module !== "mantenimientos") {
-        const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = "Eliminar";
-        del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del);
-      }
+      const del = document.createElement("button"); del.type = "button"; del.className = "button danger small"; del.textContent = module === "mantenimientos" ? "Anular" : "Eliminar";
+      del.addEventListener("click", () => deleteRecord(row.id)); wrap.append(del);
       td.append(wrap); tr.append(td);
     }
     if (module === "usuarios" && currentUser?.rol === "admin") {
@@ -121,7 +119,7 @@ async function load() {
   $("add-equipment").hidden = active !== "equipos";
   $("add-user").hidden = active !== "usuarios" || currentUser?.rol !== "admin";
   $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
-  $("enable-notifications").hidden = !["dashboard","mantenimientos","reportes"].includes(active);
+  $("enable-notifications").hidden = active !== "mantenimientos";
   $("export-report").hidden = active !== "reportes";
   try {
     if (active === "usuarios") {
@@ -247,6 +245,7 @@ async function deleteRecord(id) {
   catch(error){$("notice").textContent=error.message;}
 }
 async function sendMaintenanceNotifications(manual = true) {
+  if (active !== "mantenimientos") { if(manual)$("notice").textContent = "Las notificaciones están disponibles únicamente en Mantenimientos."; return; }
   if (!("Notification" in window)) { if(manual)$("notice").textContent = "Este navegador no admite notificaciones del sistema."; return; }
   if (Notification.permission === "default" && manual) {
     const permission = await Notification.requestPermission();
@@ -274,8 +273,8 @@ function exportReportCsv() {
     if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
-  const csv = ["Indicador,Valor", ...reportRowsCache.map(row => [row.indicador,row.valor].map(escapeCell).join(","))].join("\\r\\n");
-  const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], {type:"text/csv;charset=utf-8;"}));
+  const csv = ["Indicador,Valor", ...reportRowsCache.map(row => [row.indicador,row.valor].map(escapeCell).join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], {type:"text/csv;charset=utf-8;"}));
   const link = document.createElement("a"); link.href = url; link.download = "reporte-mantenimax-" + new Date().toISOString().slice(0,10) + ".csv";
   document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
   $("notice").textContent = "Reporte CSV descargado.";
@@ -325,7 +324,7 @@ $("login-form").addEventListener("submit", async event => {
     const result = await request("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
     csrfToken = result.csrfToken; showApp(result.user); $("login-form").reset(); active = "dashboard";
     document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === active));
-    $("page-title").textContent = titles[active]; $("table-title").textContent = "Actividad del sistema"; await load(); if ("Notification" in window && Notification.permission === "granted") sendMaintenanceNotifications(false);
+    $("page-title").textContent = titles[active]; $("table-title").textContent = "Actividad del sistema"; await load();
   } catch (error) { $("login-error").textContent = error.message; }
 });
 $("logout").addEventListener("click", async () => {
@@ -340,6 +339,7 @@ document.querySelectorAll(".nav").forEach(btn => btn.addEventListener("click", a
   $("equipment-form").hidden = true; $("user-form").hidden = true; $("record-form").hidden = true;
   if (active === "equipos") { try { await loadLocations(); } catch (error) { $("notice").textContent = error.message; } }
   await load();
+  if (active === "mantenimientos" && "Notification" in window && Notification.permission === "granted") await sendMaintenanceNotifications(false);
 }));
 $("refresh").addEventListener("click", load);
 $("add-equipment").addEventListener("click", async () => {
