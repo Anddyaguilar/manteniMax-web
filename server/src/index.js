@@ -404,7 +404,7 @@ function nonNegativeNumber(value, integer = false) {
   return n;
 }
 
-app.post("/api/mantenimientos", requireAuth, csrfProtection, async (req, res) => {
+app.post("/api/mantenimientos", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
   const b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
   const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado || "Pendiente", 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
   if (!equipo || !tipo || !fecha || fecha === undefined || descripcion === undefined || !estado || tecnico === undefined) return validationError(res);
@@ -413,7 +413,7 @@ app.post("/api/mantenimientos", requireAuth, csrfProtection, async (req, res) =>
     res.status(201).json({ id: r.insertId, message: "Mantenimiento registrado." });
   } catch (e) { if (e.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "El equipo seleccionado no existe." }); res.status(500).json({ error: "No se pudo registrar el mantenimiento." }); }
 });
-app.put("/api/mantenimientos/:id", requireAuth, csrfProtection, async (req, res) => {
+app.put("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
   const id = parseId(req.params.id), b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
   const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado, 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
   if (!id || !equipo || !tipo || !fecha || fecha === undefined || descripcion === undefined || !estado || tecnico === undefined) return validationError(res);
