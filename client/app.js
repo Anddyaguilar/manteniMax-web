@@ -267,8 +267,8 @@ async function openEquipmentEdit(id) {
   form.hidden = false; updateEquipmentFields(); form.elements.nombre.focus(); form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 async function deleteEquipment(id) {
-  if (!confirm("¿Eliminar el equipo #" + id + "? Esta acción no se puede deshacer.")) return;
-  try { await request("/api/equipos/" + id, { method: "DELETE" }); $("notice").textContent = "Equipo eliminado."; await load(); }
+  if (!confirm("¿Retirar el equipo #" + id + "? Se conservará el historial de mantenimiento.")) return;
+  try { await request("/api/equipos/" + id, { method: "DELETE" }); $("notice").textContent = "Equipo retirado. Se conserva su historial."; await load(); }
   catch (error) { $("notice").textContent = error.message; }
 }
 
