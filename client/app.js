@@ -108,6 +108,7 @@ function showApp(user) {
   $("welcome-user").textContent = user?.nombre ? "Sesión iniciada: " + user.nombre + (isAdmin(user) ? " · Administrador" : " · Usuario") : "";
   document.querySelectorAll(".admin-only").forEach(el => { el.hidden = !isAdmin(user); });
 }
+function managuaDate() { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Managua", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value])); return p.year + "-" + p.month + "-" + p.day; }
 function formatShortDate(value) {
   if (value === null || value === undefined || value === "") return value;
   const text = String(value);
@@ -148,7 +149,7 @@ function renderRows(rows, defs, module = active) {
       const td = document.createElement("td");
       let value = row[key];
       if (module === "usuarios" && key === "activo") value = Number(value) === 1 ? "Activo" : "Inactivo";
-      if (module === "usuarios" && key === "rol") value = value === "admin" ? "Administrador" : "Usuario común";
+      if (module === "usuarios" && key === "rol") value = ["admin","administrador","administrator"].includes(String(value).trim().toLowerCase()) ? "Administrador" : "Usuario común";
       td.textContent = cellValue(value, key); tr.append(td);
     });
     if (module === "equipos" && isAdmin()) {
@@ -335,7 +336,7 @@ async function sendMaintenanceNotifications(manual = true) {
   try {
     const alerts = await request("/api/mantenimientos/alertas");
     if (!alerts.length) { if(manual)$("notice").textContent = "No hay mantenimientos vencidos ni próximos en los siguientes 30 días."; return; }
-    const day = new Date().toISOString().slice(0,10);
+    const day = managuaDate();
     if (!manual && localStorage.getItem("manteniMax-notified-day") === day) return;
     const overdue = alerts.filter(a => a.estadoCiclo === "Vencido").length;
     const missing = alerts.filter(a => a.estadoCiclo === "Sin historial").length;
