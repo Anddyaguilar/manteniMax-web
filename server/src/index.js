@@ -74,11 +74,22 @@ app.use("/api", (req, res, next) => {
 });
 app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Demasiadas peticiones. Espera un momento e inténtalo de nuevo." } }));
 
-function requireAuth(req, res, next) {
-  if (!req.session || !req.session.userId) {
-    return res.status(401).json({ error: "Debes iniciar sesión." });
+async function requireAuth(req, res, next) {
+  if (!req.session || !req.session.userId) return res.status(401).json({ error: "Debes iniciar sesión." });
+  try {
+    const [rows] = await db.query("SELECT Rol, Activo, SesionVersion FROM usuarios WHERE UsuarioID = ? LIMIT 1", [req.session.userId]);
+    const user = rows[0];
+    if (!user || Number(user.Activo) !== 1 || Number(user.SesionVersion) !== Number(req.session.version)) {
+      req.session = null;
+      res.clearCookie("mantenimax_session", { path: "/" });
+      return res.status(401).json({ error: "Sesión revocada o no válida. Inicia sesión de nuevo." });
+    }
+    req.session.role = normalizeRole(user.Rol);
+    next();
+  } catch (error) {
+    if (error.code === "ER_BAD_FIELD_ERROR") return res.status(503).json({ error: "Falta aplicar la migración de seguridad de sesiones en la base de datos." });
+    next(error);
   }
-  next();
 }
 function normalizeRole(value) {
   const role = String(value || "").trim().toLowerCase();
@@ -112,6 +123,7 @@ function validDate(value) {
   const d = new Date(value + "T00:00:00Z");
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value ? undefined : value;
 }
+function managuaToday() { const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Managua", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()); const p = Object.fromEntries(parts.map(x => [x.type, x.value])); return p.year + "-" + p.month + "-" + p.day; }
 function validationError(res) {
   return res.status(400).json({ error: "Revisa los campos: hay valores vacíos, demasiado largos o con formato incorrecto." });
 }
@@ -149,14 +161,16 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
   }
   try {
     const [rows] = await db.query(
-      "SELECT UsuarioID AS id, Nombre AS nombre, Email AS email, PasswordHash AS passwordHash, Rol AS rol, Activo AS activo FROM usuarios WHERE Email = ? LIMIT 1",
+      "SELECT UsuarioID AS id, Nombre AS nombre, Email AS email, PasswordHash AS passwordHash, Rol AS rol, Activo AS activo, SesionVersion AS version FROM usuarios WHERE Email = ? LIMIT 1",
       [email]
     );
     const user = rows[0];
-    const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
+    const dummyHash = "$2a$12$C6UzMDM.H6dfI/f/IKcEe.2M5w6d9e7fN4u3z5Kq0a7JzJv8n2r7m";
+    const valid = await bcrypt.compare(password, user ? user.passwordHash : dummyHash).catch(() => false);
     if (!valid || !user.activo) return res.status(401).json({ error: "Correo o contraseña incorrectos." });
     req.session = {
       userId: user.id,
+      version: Number(user.version),
       email: user.email,
       nombre: user.nombre,
       role: normalizeRole(user.rol),
@@ -171,7 +185,8 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
 app.get("/api/auth/me", requireAuth, (req, res) => {
   res.json({ user: { id: req.session.userId, email: req.session.email, nombre: req.session.nombre, rol: normalizeRole(req.session.role) }, csrfToken: req.session.csrfToken });
 });
-app.post("/api/auth/logout", csrfProtection, (req, res) => {
+app.post("/api/auth/logout", requireAuth, csrfProtection, async (req, res) => {
+  try { await db.query("UPDATE usuarios SET SesionVersion = SesionVersion + 1 WHERE UsuarioID = ?", [req.session.userId]); } catch { return res.status(500).json({ error: "No se pudo invalidar la sesión." }); }
   req.session = null;
   res.clearCookie("mantenimax_session", { path: "/" });
   res.status(204).end();
@@ -184,7 +199,7 @@ app.get("/api/dashboard", requireAuth, async (_req, res) => {
     const [[i]] = await db.query("SELECT COUNT(*) AS total FROM insumos");
     const [[r]] = await db.query("SELECT COUNT(*) AS total FROM repuestos");
     const [[u]] = await db.query("SELECT COUNT(*) AS total FROM ubicaciones");
-    const [[a]] = await db.query("SELECT COUNT(*) AS total FROM insumos WHERE Existencia <= StockMinimo");
+    const [[a]] = await db.query("SELECT (SELECT COUNT(*) FROM insumos WHERE Existencia <= StockMinimo) + (SELECT COUNT(*) FROM repuestos WHERE ExistenciaBuena <= StockMinimo) AS total");
     res.json({ equipos: e.total, mantenimientos: m.total, insumos: i.total, repuestos: r.total, ubicaciones: u.total, alertas: a.total });
   } catch {
     res.status(500).json({ error: "No se pudo cargar el resumen." });
@@ -201,8 +216,10 @@ const endpoints = {
 app.get("/api/mantenimientos/alertas", requireAuth, async (_req, res) => {
   try {
     const [rows] = await db.query("SELECT e.EquipoID AS equipoId, e.Codigo AS codigo, e.Nombre AS equipo, (SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')) AS ultimoMantenimiento, DATE_ADD((SELECT MAX(m.Fecha) FROM mantenimientos m WHERE m.EquipoID=e.EquipoID AND LOWER(m.Estado) IN ('completado','completada','finalizado','finalizada')), INTERVAL 6 MONTH) AS proximoMantenimiento FROM equipos e WHERE LOWER(e.Estado) NOT IN ('fuera de servicio','retirado') ORDER BY proximoMantenimiento IS NULL DESC, proximoMantenimiento ASC");
-    const today = new Date().toISOString().slice(0,10);
-    const limit = new Date(Date.now() + 30 * 86400000).toISOString().slice(0,10);
+    const today = managuaToday();
+    const limitDate = new Date(today + "T00:00:00Z");
+    limitDate.setUTCDate(limitDate.getUTCDate() + 30);
+    const limit = limitDate.toISOString().slice(0, 10);
     const alerts = rows.map(row => { const next = row.proximoMantenimiento ? String(row.proximoMantenimiento).slice(0,10) : null; return {...row, estadoCiclo: !next ? "Sin historial" : next < today ? "Vencido" : next <= limit ? "Próximo" : "Al día"}; }).filter(row => row.estadoCiclo !== "Al día");
     res.json(alerts);
   } catch (err) { console.error("Error consultando alertas de mantenimiento:", err.code || err.message); res.status(500).json({error:"No se pudieron consultar las alertas de mantenimiento."}); }
@@ -233,7 +250,7 @@ for (const [route, sql] of Object.entries(endpoints)) {
   });
 }
 
-app.post("/api/equipos", requireAuth, csrfProtection, async (req, res) => {
+app.post("/api/equipos", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
   const b = req.body || {};
   const codigo = cleanString(b.codigo, 80), nombre = cleanString(b.nombre, 180, { required: true });
   const tipo = cleanString(b.tipo, 100), marca = cleanString(b.marca, 100), modelo = cleanString(b.modelo, 100);
@@ -255,7 +272,7 @@ app.post("/api/equipos", requireAuth, csrfProtection, async (req, res) => {
   }
 });
 
-app.put("/api/equipos/:id", requireAuth, csrfProtection, async (req, res) => {
+app.put("/api/equipos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de equipo inválido." });
   const b = req.body || {};
@@ -402,16 +419,16 @@ app.delete("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async
 
 function parseId(value) { const id = Number(value); return Number.isSafeInteger(id) && id > 0 ? id : null; }
 function nonNegativeNumber(value, integer = false) {
-  if (value === "" || value === null || value === undefined) return 0;
+  if (value === "" || value === null || value === undefined) return undefined;
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 0 || (integer && !Number.isInteger(n))) return undefined;
+  if (!Number.isFinite(n) || n < 0 || n > 100000000 || (integer && !Number.isInteger(n))) return undefined;
   return n;
 }
 
 app.post("/api/mantenimientos", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
   const b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
   const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado || "Pendiente", 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
-  if (!equipo || !tipo || !fecha || fecha === undefined || descripcion === undefined || !estado || tecnico === undefined) return validationError(res);
+  if (!equipo || !["Preventivo","Correctivo","Predictivo","Instalación","Inspección"].includes(tipo) || !fecha || fecha === undefined || descripcion === undefined || !["Pendiente","En proceso","Completado","Cancelado"].includes(estado) || tecnico === undefined || (estado === "Completado" && fecha > managuaToday())) return validationError(res);
   try {
     const [r] = await db.query("INSERT INTO mantenimientos (EquipoID, Tipo, Fecha, Descripcion, Estado, Tecnico) VALUES (?, ?, ?, ?, ?, ?)", [equipo, tipo, fecha, descripcion, estado, tecnico]);
     res.status(201).json({ id: r.insertId, message: "Mantenimiento registrado." });
@@ -420,7 +437,7 @@ app.post("/api/mantenimientos", requireAuth, requireAdmin, csrfProtection, async
 app.put("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
   const id = parseId(req.params.id), b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
   const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado, 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
-  if (!id || !equipo || !tipo || !fecha || fecha === undefined || descripcion === undefined || !estado || tecnico === undefined) return validationError(res);
+  if (!id || !equipo || !["Preventivo","Correctivo","Predictivo","Instalación","Inspección"].includes(tipo) || !fecha || fecha === undefined || descripcion === undefined || !["Pendiente","En proceso","Completado","Cancelado"].includes(estado) || tecnico === undefined || (estado === "Completado" && fecha > managuaToday())) return validationError(res);
   try {
     const [r] = await db.query("UPDATE mantenimientos SET EquipoID=?, Tipo=?, Fecha=?, Descripcion=?, Estado=?, Tecnico=? WHERE MantenimientoID=?", [equipo, tipo, fecha, descripcion, estado, tecnico, id]);
     if (!r.affectedRows) return res.status(404).json({ error: "Mantenimiento no encontrado." });
@@ -493,6 +510,7 @@ app.delete("/api/ubicaciones/:id", requireAuth, requireAdmin, csrfProtection, as
 
 app.use("/api", (_req, res) => res.status(404).json({ error: "Endpoint no encontrado." }));
 app.use("/api", (err, _req, res, _next) => {
+  if (err?.type === "entity.too.large") return res.status(413).json({ error: "La solicitud supera el tamaño máximo permitido de 20 KB." });
   if (err instanceof SyntaxError && "body" in err) return res.status(400).json({ error: "JSON inválido." });
   res.status(500).json({ error: "Error interno del servidor." });
 });
