@@ -32,6 +32,7 @@ async function request(url, options = {}) {
   if (!response.ok) throw new Error(data.error || "La operación no pudo completarse.");
   return data;
 }
+function isAdmin(user = currentUser) { return ["admin", "administrador", "administrator"].includes(String(user?.rol || "").trim().toLowerCase()); }
 function showLogin(message = "") {
   $("app-shell").hidden = true;
   $("login-screen").hidden = false;
@@ -44,8 +45,8 @@ function showApp(user) {
   currentUser = user;
   $("login-screen").hidden = true;
   $("app-shell").hidden = false;
-  $("welcome-user").textContent = user?.nombre ? "Sesión iniciada: " + user.nombre + (user.rol === "admin" ? " · Administrador" : " · Usuario") : "";
-  document.querySelectorAll(".admin-only").forEach(el => { el.hidden = user?.rol !== "admin"; });
+  $("welcome-user").textContent = user?.nombre ? "Sesión iniciada: " + user.nombre + (isAdmin(user) ? " · Administrador" : " · Usuario") : "";
+  document.querySelectorAll(".admin-only").forEach(el => { el.hidden = !isAdmin(user); });
 }
 function cellValue(value) {
   if (value === null || value === undefined || value === "") return "—";
@@ -59,7 +60,7 @@ function renderRows(rows, defs, module = active) {
   if (module === "equipos") {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
-  if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && currentUser?.rol === "admin") { const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th); }
+  if (["mantenimientos","insumos","repuestos","ubicaciones"].includes(module) && isAdmin()) { const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th); }
   if (module === "usuarios" && currentUser?.rol === "admin") {
     const th = document.createElement("th"); th.textContent = "Acciones"; trh.append(th);
   }
@@ -117,7 +118,7 @@ async function loadLocations() {
 async function load() {
   $("notice").textContent = "Cargando datos…";
   $("add-equipment").hidden = active !== "equipos";
-  $("add-user").hidden = active !== "usuarios" || currentUser?.rol !== "admin";
+  $("add-user").hidden = active !== "usuarios" || !isAdmin();
   $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
   $("metrics").hidden = active !== "dashboard";
   $("enable-notifications").hidden = active !== "mantenimientos";
@@ -377,7 +378,7 @@ $("user-form").addEventListener("submit", async event => {
     if (id && Number(id) === Number(currentUser.id)) {
       currentUser.nombre = data.nombre; currentUser.email = data.email; currentUser.rol = data.rol;
       showApp(currentUser);
-      if (data.rol !== "admin") { active = "dashboard"; $("page-title").textContent = titles[active]; }
+      if (!isAdmin({rol:data.rol})) { active = "dashboard"; $("page-title").textContent = titles[active]; }
     }
     await load();
   } catch (error) { $("user-error").textContent = error.message; }
