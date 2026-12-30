@@ -165,7 +165,7 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
       [email]
     );
     const user = rows[0];
-    const dummyHash = "$2a$12$C6UzMDM.H6dfI/f/IKcEe.2M5w6d9e7fN4u3z5Kq0a7JzJv8n2r7m";
+    const dummyHash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
     const valid = await bcrypt.compare(password, user ? user.passwordHash : dummyHash).catch(() => false);
     if (!valid || !user.activo) return res.status(401).json({ error: "Correo o contraseña incorrectos." });
     req.session = {
