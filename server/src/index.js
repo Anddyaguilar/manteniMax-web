@@ -74,6 +74,18 @@ function sameOrigin(req, res, next) {
   }
   next();
 }
+// Modo mantenimiento: activar con MAINTENANCE_MODE=true en el entorno del servidor.
+function maintenanceEnabled() {
+  return String(process.env.MAINTENANCE_MODE || "").trim().toLowerCase() === "true";
+}
+app.use((req, res, next) => {
+  if (!maintenanceEnabled() || req.path === "/api/health" || req.path === "/maintenance.html" || req.path === "/maintenance.css") return next();
+  res.set("Cache-Control", "no-store");
+  if (req.path.startsWith("/api/")) return res.status(503).json({ error: "ManteniMax está temporalmente en mantenimiento. Inténtalo más tarde." });
+  if (req.method === "GET" || req.method === "HEAD") return res.status(503).sendFile(path.join(__dirname, "../../client/maintenance.html"));
+  return res.status(503).send("ManteniMax está temporalmente en mantenimiento.");
+});
+
 app.use("/api", sameOrigin);
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
