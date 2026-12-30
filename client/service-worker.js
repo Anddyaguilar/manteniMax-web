@@ -1,26 +1,8 @@
-const CACHE_NAME = "mantenimax-shell-v1";
-const SHELL = ["/", "/index.html", "/offline.css", "/offline.js", "/404.html", "/404.css", "/api-error.html", "/api-error.css"];
-self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
-});
+// Limpieza de la caché antigua del modo sin conexión.
+self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith("mantenimax-shell-") && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
-});
-self.addEventListener("fetch", event => {
-  const request = event.request;
-  const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put("/", response.clone()));
-      return response;
-    }).catch(async () => (await caches.match("/")) || (await caches.match("/index.html")) || Response.error()));
-    return;
-  }
-  if (["script", "style", "image", "font"].includes(request.destination) || ["/offline.css", "/offline.js"].includes(url.pathname)) {
-    event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-      return response;
-    })));
-  }
+  event.waitUntil(Promise.all([
+    self.registration.unregister(),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith("mantenimax-shell-")).map(key => caches.delete(key))))
+  ]).then(() => self.clients.matchAll({type:"window"})).then(clients => clients.forEach(client => client.navigate(client.url))));
 });
