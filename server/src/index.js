@@ -475,8 +475,17 @@ app.post("/api/insumos", requireAuth, requireAdmin, csrfProtection, async (req, 
 app.put("/api/insumos/:id", requireAuth, requireAdmin, csrfProtection, async (req,res)=>{
   const id=parseId(req.params.id),b=req.body||{},nombre=cleanString(b.nombre,180,{required:true}),unidad=cleanString(b.unidad,40),existencia=nonNegativeNumber(b.existencia),minimo=nonNegativeNumber(b.minimo);
   if(!id||!nombre||nombre===undefined||unidad===undefined||existencia===undefined||minimo===undefined)return validationError(res);
-  try{const [r]=await db.query("UPDATE insumos SET Nombre=?,Unidad=?,Existencia=?,StockMinimo=? WHERE InsumoID=?",[nombre,unidad,existencia,minimo,id]);if(!r.affectedRows)return res.status(404).json({error:"Insumo no encontrado."});res.json({message:"Insumo actualizado."});}
-  catch{res.status(500).json({error:"No se pudo actualizar el insumo."});}
+  const conn=await db.getConnection();
+  try{
+    await conn.beginTransaction();
+    const [rows]=await conn.query("SELECT Existencia FROM insumos WHERE InsumoID=? FOR UPDATE",[id]);
+    if(!rows.length){await conn.rollback();return res.status(404).json({error:"Insumo no encontrado."});}
+    const previous=Number(rows[0].Existencia);
+    await conn.query("UPDATE insumos SET Nombre=?,Unidad=?,Existencia=?,StockMinimo=? WHERE InsumoID=?",[nombre,unidad,existencia,minimo,id]);
+    if(previous!==existencia) await conn.query("INSERT INTO movimientos_stock (TipoEntidad,EntidadID,Campo,ValorAnterior,ValorNuevo,UsuarioID,Observacion) VALUES ('insumo',?,'existencia',?,?,?,?)",[id,previous,existencia,req.session.userId,"Ajuste de existencia"]);
+    await conn.commit();res.json({message:"Insumo actualizado; el cambio de existencia quedó auditado."});
+  }catch{await conn.rollback();res.status(500).json({error:"No se pudo actualizar el insumo."});}
+  finally{conn.release();}
 });
 app.delete("/api/insumos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
   const id=parseId(req.params.id);if(!id)return res.status(400).json({error:"ID inválido."});
@@ -493,8 +502,19 @@ app.post("/api/repuestos", requireAuth, requireAdmin, csrfProtection, async(req,
 app.put("/api/repuestos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
   const id=parseId(req.params.id),b=req.body||{},codigo=cleanString(b.codigo,80),nombre=cleanString(b.nombre,180,{required:true}),existencia=nonNegativeNumber(b.existencia,true),danados=nonNegativeNumber(b.danados,true),minimo=nonNegativeNumber(b.minimo,true);
   if(!id||codigo===undefined||!nombre||nombre===undefined||existencia===undefined||danados===undefined||minimo===undefined)return validationError(res);
-  try{if(codigo){const [dupes]=await db.query("SELECT RepuestoID FROM repuestos WHERE Codigo=? AND RepuestoID<>? LIMIT 1",[codigo,id]);if(dupes.length)return res.status(409).json({error:"Ya existe otro repuesto con ese código."});}const [r]=await db.query("UPDATE repuestos SET Codigo=?,Nombre=?,ExistenciaBuena=?,ExistenciaDanada=?,StockMinimo=? WHERE RepuestoID=?",[codigo,nombre,existencia,danados,minimo,id]);if(!r.affectedRows)return res.status(404).json({error:"Repuesto no encontrado."});res.json({message:"Repuesto actualizado."});}
-  catch{res.status(500).json({error:"No se pudo actualizar el repuesto."});}
+  const conn=await db.getConnection();
+  try{
+    await conn.beginTransaction();
+    if(codigo){const [dupes]=await conn.query("SELECT RepuestoID FROM repuestos WHERE Codigo=? AND RepuestoID<>? LIMIT 1",[codigo,id]);if(dupes.length){await conn.rollback();return res.status(409).json({error:"Ya existe otro repuesto con ese código."});}}
+    const [rows]=await conn.query("SELECT ExistenciaBuena,ExistenciaDanada FROM repuestos WHERE RepuestoID=? FOR UPDATE",[id]);
+    if(!rows.length){await conn.rollback();return res.status(404).json({error:"Repuesto no encontrado."});}
+    const oldGood=Number(rows[0].ExistenciaBuena),oldDamaged=Number(rows[0].ExistenciaDanada);
+    await conn.query("UPDATE repuestos SET Codigo=?,Nombre=?,ExistenciaBuena=?,ExistenciaDanada=?,StockMinimo=? WHERE RepuestoID=?",[codigo,nombre,existencia,danados,minimo,id]);
+    if(oldGood!==existencia) await conn.query("INSERT INTO movimientos_stock (TipoEntidad,EntidadID,Campo,ValorAnterior,ValorNuevo,UsuarioID,Observacion) VALUES ('repuesto',?,'existencia_buena',?,?,?,?)",[id,oldGood,existencia,req.session.userId,"Ajuste de existencia buena"]);
+    if(oldDamaged!==danados) await conn.query("INSERT INTO movimientos_stock (TipoEntidad,EntidadID,Campo,ValorAnterior,ValorNuevo,UsuarioID,Observacion) VALUES ('repuesto',?,'existencia_danada',?,?,?,?)",[id,oldDamaged,danados,req.session.userId,"Ajuste de existencia dañada"]);
+    await conn.commit();res.json({message:"Repuesto actualizado; los cambios de existencia quedaron auditados."});
+  }catch{await conn.rollback();res.status(500).json({error:"No se pudo actualizar el repuesto."});}
+  finally{conn.release();}
 });
 app.delete("/api/repuestos/:id", requireAuth, requireAdmin, csrfProtection, async(req,res)=>{
   const id=parseId(req.params.id);if(!id)return res.status(400).json({error:"ID inválido."});
