@@ -51,24 +51,39 @@
         <article class="metric"><span>Alertas de stock</span><strong id="m-alertas">—</strong><small>Requieren revisión</small></article>
       </section>
       <section class="panel">
-        <div class="panel-head"><div><p class="eyebrow">INVENTARIO Y OPERACIÓN</p><h2 id="table-title">Actividad reciente</h2></div><div class="panel-actions"><button id="add-equipment" class="button primary" type="button" hidden>+ Agregar equipo</button><button id="add-user" class="button primary admin-only" type="button" hidden>+ Agregar usuario</button><button id="refresh" class="button secondary" type="button">Actualizar</button></div></div>
+        <div class="panel-head"><div><p class="eyebrow">INVENTARIO Y OPERACIÓN</p><h2 id="table-title">Actividad reciente</h2></div><div class="panel-actions"><button id="add-equipment" class="button primary" type="button" hidden>+ Agregar equipo</button><button id="add-record" class="button primary" type="button" hidden>+ Agregar registro</button><button id="add-user" class="button primary admin-only" type="button" hidden>+ Agregar usuario</button><button id="refresh" class="button secondary" type="button">Actualizar</button></div></div>
         <form id="equipment-form" class="equipment-form" hidden>
           <div class="form-heading"><h3 id="equipment-form-title">Registrar equipo</h3><button id="cancel-equipment" class="button secondary" type="button">Cancelar</button></div>
           <div class="form-grid">
             <label>Código<input name="codigo" maxlength="80" autocomplete="off"></label>
             <label>Nombre *<input name="nombre" maxlength="180" required></label>
-            <label>Tipo<input name="tipo" maxlength="100"></label>
+            <label>Tipo de dispositivo<select name="tipo" id="equipment-type"><option value="">Seleccionar tipo</option><option value="PC">PC / Computadora</option><option value="Laptop">Laptop</option><option value="Impresora">Impresora</option><option value="Escáner">Escáner</option><option value="Router">Router / Red</option><option value="Monitor">Monitor</option><option value="Proyector">Proyector</option><option value="Otro">Otro dispositivo</option></select></label>
             <label>Marca<input name="marca" maxlength="100"></label>
             <label>Modelo<input name="modelo" maxlength="100"></label>
-            <label>Número de serie<input name="numeroSerie" maxlength="150"></label>
+            <label class="tech-field pc-field">Procesador<input name="procesador" maxlength="180" placeholder="Ej. Intel Core i5-12400"></label>
+            <label class="tech-field pc-field">Memoria RAM<input name="ram" maxlength="80" placeholder="Ej. 16 GB DDR4"></label>
+            <label class="tech-field pc-field">Almacenamiento<input name="almacenamiento" maxlength="120" placeholder="Ej. SSD 512 GB"></label>
+            <label class="tech-field pc-field">Sistema operativo<input name="sistemaOperativo" maxlength="120" placeholder="Ej. Windows 11 Pro"></label>
+            <label class="tech-field printer-field">Tecnología de impresión<input name="tecnologia" maxlength="100" placeholder="Láser, tinta, térmica..."></label>
+            <label class="tech-field printer-field">Conexión<input name="conexion" maxlength="120" placeholder="USB, Wi-Fi, Ethernet..."></label>
+            <label class="tech-field printer-field">Resolución / velocidad<input name="resolucion" maxlength="120" placeholder="Ej. 1200 dpi / 30 ppm"></label>
+            <label class="tech-field printer-field">Impresión a color<select name="color"><option value="">No aplica</option><option value="1">Sí</option><option value="0">No</option></select></label>
+            <label class="tech-field other-field">Capacidad / especificación<input name="capacidad" maxlength="120" placeholder="Ej. 24 puertos, 4 TB, 5000 lúmenes"></label>
+            <label>Dirección IP<input name="direccionIP" maxlength="45" placeholder="Opcional"></label>
             <label>Ubicación<select name="ubicacionId" id="equipment-location"><option value="">Sin ubicación</option></select></label>
             <label>Estado<select name="estado"><option>Activo</option><option>En mantenimiento</option><option>Fuera de servicio</option></select></label>
-            <label>Fecha de compra<input name="fechaCompra" type="date"></label>
+            <label>Fecha de compra<input name="fechaCompra" type="date"></label>\n            <label class="wide-field">Observaciones<textarea name="observaciones" maxlength="5000" rows="2" placeholder="Detalles técnicos, accesorios, condición física..."></textarea></label>
           </div>
           <p id="equipment-error" class="form-error" role="alert" aria-live="polite"></p>
           <button class="button primary" type="submit">Guardar equipo</button>
         </form>
 
+        <form id="record-form" class="equipment-form" hidden>
+          <div class="form-heading"><h3 id="record-form-title">Registrar</h3><button id="cancel-record" class="button secondary" type="button">Cancelar</button></div>
+          <div id="record-fields" class="form-grid"></div>
+          <p id="record-error" class="form-error" role="alert" aria-live="polite"></p>
+          <button class="button primary" type="submit">Guardar registro</button>
+        </form>
         <form id="user-form" class="equipment-form" hidden>
           <div class="form-heading"><h3 id="user-form-title">Registrar usuario</h3><button id="cancel-user" class="button secondary" type="button">Cancelar</button></div>
           <input name="id" type="hidden">
