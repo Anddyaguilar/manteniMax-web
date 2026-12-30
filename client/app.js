@@ -48,9 +48,22 @@ function showApp(user) {
   $("welcome-user").textContent = user?.nombre ? "Sesión iniciada: " + user.nombre + (isAdmin(user) ? " · Administrador" : " · Usuario") : "";
   document.querySelectorAll(".admin-only").forEach(el => { el.hidden = !isAdmin(user); });
 }
-function cellValue(value) {
+function formatShortDate(value) {
+  if (value === null || value === undefined || value === "") return value;
+  const text = String(value);
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ]) /);
+  const dateMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
+  if (!dateMatch) return value;
+  return dateMatch[3] + "/" + dateMatch[2] + "/" + dateMatch[1];
+}
+function formatDatesInText(value) {
+  return String(value).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, year, month, day) => day + "/" + month + "/" + year);
+}
+function cellValue(value, key) {
   if (value === null || value === undefined || value === "") return "—";
-  return String(value);
+  const dateFields = ["fecha","fechaCompra","creadoEn","ultimoMantenimiento","proximoMantenimiento"];
+  if (dateFields.includes(key)) return formatShortDate(value);
+  return typeof value === "string" ? formatDatesInText(value) : String(value);
 }
 function renderRows(rows, defs, module = active) {
   const head = $("table-head"), body = $("table-body");
@@ -77,7 +90,7 @@ function renderRows(rows, defs, module = active) {
       let value = row[key];
       if (module === "usuarios" && key === "activo") value = Number(value) === 1 ? "Activo" : "Inactivo";
       if (module === "usuarios" && key === "rol") value = value === "admin" ? "Administrador" : "Usuario común";
-      td.textContent = cellValue(value); tr.append(td);
+      td.textContent = cellValue(value, key); tr.append(td);
     });
     if (module === "equipos") {
       const td = document.createElement("td"), wrap = document.createElement("div"); wrap.className = "row-actions";
