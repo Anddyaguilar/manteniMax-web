@@ -1,7 +1,7 @@
 const titles = { dashboard: "Resumen general", equipos: "Equipos", mantenimientos: "Mantenimientos", insumos: "Insumos", repuestos: "Repuestos", ubicaciones: "Ubicaciones", reportes: "Reportes", usuarios: "Usuarios" };
 const columns = {
   equipos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["tipo","Tipo"],["marca","Marca"],["modelo","Modelo"],["procesador","Procesador"],["ram","RAM"],["almacenamiento","Almacenamiento"],["sistemaOperativo","Sistema operativo"],["tecnologia","Tecnología"],["conexion","Conexión"],["ubicacion","Ubicación"],["estado","Estado"]],
-  mantenimientos: [["id","ID"],["equipoNombre","Equipo"],["tipo","Tipo"],["fecha","Fecha"],["estado","Estado"],["tecnico","Técnico"]],
+  mantenimientos: [["id","ID"],["equipoNombre","Equipo"],["tipo","Tipo"],["fecha","Fecha del registro"],["estado","Estado"],["tecnico","Técnico"],["ultimoMantenimiento","Último completado"],["proximoMantenimiento","Próximo (6 meses)"]],
   insumos: [["id","ID"],["nombre","Nombre"],["existencia","Existencia"],["minimo","Mínimo"],["unidad","Unidad"]],
   repuestos: [["id","ID"],["codigo","Código"],["nombre","Nombre"],["existencia","Existencia buena"],["danados","Existencia dañada"],["minimo","Stock mínimo"]],
   ubicaciones: [["id","ID"],["nombre","Nombre"],["descripcion","Descripción"]],
@@ -117,6 +117,7 @@ async function load() {
   $("add-equipment").hidden = active !== "equipos";
   $("add-user").hidden = active !== "usuarios" || currentUser?.rol !== "admin";
   $("add-record").hidden = !["mantenimientos","insumos","repuestos","ubicaciones"].includes(active) || currentUser?.rol !== "admin";
+  $("enable-notifications").hidden = !["dashboard","mantenimientos","reportes"].includes(active);
   try {
     if (active === "usuarios") {
       usersCache = await request("/api/usuarios");
@@ -237,6 +238,24 @@ async function deleteRecord(id) {
   try { await request("/api/"+active+"/"+id,{method:"DELETE"}); $("notice").textContent="Registro eliminado."; await load(); }
   catch(error){$("notice").textContent=error.message;}
 }
+async function sendMaintenanceNotifications() {
+  if (!("Notification" in window)) { $("notice").textContent = "Este navegador no admite notificaciones del sistema."; return; }
+  if (Notification.permission === "default") {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") { $("notice").textContent = "No se concedió permiso para notificaciones."; return; }
+  }
+  if (Notification.permission !== "granted") { $("notice").textContent = "Activa los permisos de notificación del sitio desde el navegador."; return; }
+  try {
+    const alerts = await request("/api/mantenimientos/alertas");
+    if (!alerts.length) { $("notice").textContent = "No hay mantenimientos vencidos ni próximos en los siguientes 30 días."; return; }
+    const overdue = alerts.filter(a => a.estadoCiclo === "Vencido").length;
+    const missing = alerts.filter(a => a.estadoCiclo === "Sin historial").length;
+    const upcoming = alerts.filter(a => a.estadoCiclo === "Próximo").length;
+    new Notification("ManteniMax · Mantenimiento preventivo", {body: overdue + " vencidos · " + upcoming + " próximos · " + missing + " sin historial. Revisa el módulo Reportes."});
+    $("notice").textContent = "Notificación enviada al navegador: " + alerts.length + " equipos requieren atención.";
+  } catch(error) { $("notice").textContent = error.message; }
+}
+$("enable-notifications").addEventListener("click", sendMaintenanceNotifications);
 $("add-record").addEventListener("click",openRecordCreate);
 $("cancel-record").addEventListener("click",hideRecordForm);
 $("record-form").addEventListener("submit",async event=>{
