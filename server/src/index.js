@@ -423,8 +423,20 @@ app.put("/api/mantenimientos/:id", requireAuth, csrfProtection, async (req, res)
     res.json({ message: "Mantenimiento actualizado." });
   } catch (e) { if (e.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "El equipo seleccionado no existe." }); res.status(500).json({ error: "No se pudo actualizar el mantenimiento." }); }
 });
-app.delete("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (_req, res) => {
-  return res.status(409).json({ error: "El historial de mantenimiento se conserva y no se puede eliminar. Cambia el estado a Cancelado si el registro fue creado por error." });
+app.delete("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: "ID de mantenimiento inválido." });
+  try {
+    const [result] = await db.query("UPDATE mantenimientos SET Estado = 'Cancelado' WHERE MantenimientoID = ? AND Estado <> 'Cancelado'", [id]);
+    if (!result.affectedRows) {
+      const [rows] = await db.query("SELECT MantenimientoID FROM mantenimientos WHERE MantenimientoID = ?", [id]);
+      if (!rows.length) return res.status(404).json({ error: "Mantenimiento no encontrado." });
+      return res.status(409).json({ error: "Este mantenimiento ya está cancelado." });
+    }
+    res.json({ message: "Mantenimiento anulado. El historial se conserva." });
+  } catch {
+    res.status(500).json({ error: "No se pudo anular el mantenimiento." });
+  }
 });
 
 app.post("/api/insumos", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
