@@ -261,7 +261,7 @@ app.post("/api/equipos", requireAuth, requireAdmin, csrfProtection, async (req, 
   const capacidad = cleanString(b.capacidad, 120), direccionIP = cleanString(b.direccionIP, 45), observaciones = cleanString(b.observaciones, 5000);
   const estado = cleanString(b.estado ?? "Activo", 40, { required: true }), fechaCompra = validDate(b.fechaCompra);
   const ubicacionId = b.ubicacionId === "" || b.ubicacionId === null || b.ubicacionId === undefined ? null : Number(b.ubicacionId);
-  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || procesador === undefined || ram === undefined || almacenamiento === undefined || sistemaOperativo === undefined || tecnologia === undefined || conexion === undefined || resolucion === undefined || capacidad === undefined || direccionIP === undefined || observaciones === undefined || !estado || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
+  if (codigo === undefined || !nombre || nombre === undefined || tipo === undefined || marca === undefined || modelo === undefined || procesador === undefined || ram === undefined || almacenamiento === undefined || sistemaOperativo === undefined || tecnologia === undefined || conexion === undefined || resolucion === undefined || capacidad === undefined || direccionIP === undefined || observaciones === undefined || !estado || !["Activo","En mantenimiento","Fuera de servicio","Retirado"].includes(estado) || estado === undefined || fechaCompra === undefined || (ubicacionId !== null && (!Number.isInteger(ubicacionId) || ubicacionId < 1))) return validationError(res);
   try {
     const [result] = await db.query("INSERT INTO equipos (Codigo, Nombre, Tipo, Marca, Modelo, Procesador, RAM, Almacenamiento, SistemaOperativo, Tecnologia, Conexion, Resolucion, Color, Capacidad, DireccionIP, Observaciones, UbicacionID, Estado, FechaCompra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [codigo, nombre, tipo, marca, modelo, procesador, ram, almacenamiento, sistemaOperativo, tecnologia, conexion, resolucion, color, capacidad, direccionIP, observaciones, ubicacionId, estado, fechaCompra]);
     res.status(201).json({ id: result.insertId, message: "Equipo registrado correctamente." });
@@ -370,6 +370,7 @@ app.post("/api/usuarios", requireAuth, requireAdmin, csrfProtection, async (req,
 });
 
 app.put("/api/usuarios/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
+  if (!["nombre","email","rol","activo"].every(key => Object.prototype.hasOwnProperty.call(req.body || {},key))) return res.status(400).json({ error: "Envía todos los campos de usuario; la contraseña es opcional." });
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "ID de usuario inválido." });
   const user = parseUserPayload(req.body);
@@ -441,7 +442,9 @@ app.post("/api/mantenimientos", requireAuth, requireAdmin, csrfProtection, async
   } catch (e) { if (e.code === "ER_NO_REFERENCED_ROW_2") return res.status(400).json({ error: "El equipo seleccionado no existe." }); res.status(500).json({ error: "No se pudo registrar el mantenimiento." }); }
 });
 app.put("/api/mantenimientos/:id", requireAuth, requireAdmin, csrfProtection, async (req, res) => {
-  const id = parseId(req.params.id), b = req.body || {}, equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
+  const id = parseId(req.params.id), b = req.body || {};
+  if (!["equipo","tipo","fecha","descripcion","estado","tecnico"].every(key => Object.prototype.hasOwnProperty.call(b,key))) return validationError(res);
+  const equipo = parseId(b.equipo), tipo = cleanString(b.tipo, 40, { required: true });
   const fecha = validDate(b.fecha), descripcion = cleanString(b.descripcion, 5000), estado = cleanString(b.estado, 40, { required: true }), tecnico = cleanString(b.tecnico, 150);
   if (!id || !equipo || !["Preventivo","Correctivo","Predictivo","Instalación","Inspección"].includes(tipo) || !fecha || fecha === undefined || descripcion === undefined || !["Pendiente","En proceso","Completado","Cancelado"].includes(estado) || tecnico === undefined || (estado === "Completado" && fecha > managuaToday())) return validationError(res);
   try {
