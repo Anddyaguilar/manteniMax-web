@@ -1,5 +1,8 @@
 (() => {
   "use strict";
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
+  }
   const overlayId = "mantenimax-offline-screen";
   function showOffline() {
     if (document.getElementById(overlayId)) return;
