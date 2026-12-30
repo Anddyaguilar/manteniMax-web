@@ -18,3 +18,7 @@
 .row-actions .button.icon-button:hover{filter:brightness(.96);transform:translateY(-1px)}
 .panel-actions{gap:8px}
 @media(max-width:700px){.nav{gap:8px}.nav svg{width:16px;height:16px;flex-basis:16px}.button.with-icon{gap:6px}}
+
+
+/* Campo de contraseña con control de visibilidad */
+.password-input-wrap{position:relative;width:100%;display:flex;align-items:center}.password-input-wrap input{width:100%;padding-right:48px!important}.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:#52627a;cursor:pointer}.password-toggle:hover{background:#edf2f8;color:#214b91}.password-toggle svg{width:20px;height:20px}.password-toggle:focus-visible{outline:3px solid #9bbcff;outline-offset:1px}
